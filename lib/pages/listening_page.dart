@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -223,11 +224,13 @@ class ListeningPage extends StatefulWidget {
     required this.runtime,
     required this.onDownload,
     required this.onPlayAlbum,
+    this.isActive = true,
     super.key,
   });
   final AppRuntime runtime;
   final Future<void> Function(List<Track>) onDownload;
   final AlbumPlayback onPlayAlbum;
+  final bool isActive;
 
   @override
   State<ListeningPage> createState() {
@@ -258,6 +261,9 @@ class _ListeningPageState extends State<ListeningPage>
   late String _accountKey;
   final _sources = <String, _ListeningAccount>{};
   final List<Completer<void>?> _cancelled = [null, null, null, null];
+  DateTime? _lastHistoryRefreshAt;
+  String? _lastPlayerTrackId;
+  int _lastPlayerTrackAt = 0;
 
   List<T> _merge<T>(
     Iterable<T> items,
@@ -584,6 +590,10 @@ class _ListeningPageState extends State<ListeningPage>
     _accountKey = _currentKey;
     _libraryRevision = _runtime.libraryRevision;
     _accountAvailable = _signedIn;
+    _lastPlayerTrackId = _runtime.player.current?.id;
+    _lastPlayerTrackAt = _lastPlayerTrackId == null
+        ? 0
+        : DateTime.now().millisecondsSinceEpoch;
     _runtime.addListener(_runtimeChanged);
     _refresh();
   }
@@ -744,7 +754,22 @@ class _ListeningPageState extends State<ListeningPage>
       oldWidget.runtime.removeListener(_runtimeChanged);
       _runtime.addListener(_runtimeChanged);
       _resetAccount();
+    } else if (!oldWidget.isActive && widget.isActive && _activeTabId == 2) {
+      _maybeRefreshHistory();
     }
+  }
+
+  void _maybeRefreshHistory({bool force = false}) {
+    if (!mounted || !widget.isActive || !_signedIn || _activeTabId != 2) return;
+    if (_busy[2]) return;
+    final now = DateTime.now();
+    if (!force &&
+        _lastHistoryRefreshAt != null &&
+        now.difference(_lastHistoryRefreshAt!) < const Duration(seconds: 3)) {
+      return;
+    }
+    _lastHistoryRefreshAt = now;
+    unawaited(_loadHistory());
   }
 
   void _runtimeChanged() {
@@ -752,12 +777,23 @@ class _ListeningPageState extends State<ListeningPage>
       "lib/pages/listening_page.dart::_ListeningPageState._runtimeChanged",
     );
 
+    final currentTrackId = _runtime.player.current?.id;
+    final trackChanged = currentTrackId != _lastPlayerTrackId;
+    if (trackChanged) {
+      _lastPlayerTrackId = currentTrackId;
+      _lastPlayerTrackAt = currentTrackId == null
+          ? 0
+          : DateTime.now().millisecondsSinceEpoch;
+    }
+
     if (_accountKey != _currentKey || _accountAvailable != _signedIn) {
       _resetAccount();
     } else if (mounted) {
       if (_libraryRevision != _runtime.libraryRevision) {
         _libraryRevision = _runtime.libraryRevision;
         _refreshLibrary();
+      } else if (trackChanged && widget.isActive && _activeTabId == 2) {
+        _maybeRefreshHistory(force: true);
       }
       setState(() {
         AppLog.instance.trace(
@@ -804,6 +840,7 @@ class _ListeningPageState extends State<ListeningPage>
     unawaited(_loadUpdates(reset: true));
     unawaited(_loadSubscriptions(reset: true));
     unawaited(_loadFavorites(reset: true));
+    unawaited(_loadHistory());
   }
 
   void _refresh() {
@@ -1070,6 +1107,9 @@ class _ListeningPageState extends State<ListeningPage>
         );
         _selectedTab = _tabs.index;
       });
+    }
+    if (_activeTabId == 2) {
+      _maybeRefreshHistory();
     }
     _scheduleFavoriteSearch();
   }
@@ -1461,6 +1501,17 @@ class _ListeningPageState extends State<ListeningPage>
     );
 
     final records = <String, _ListeningRecord>{};
+    String recordKey(Track track) =>
+        track.albumId.isNotEmpty ? 'album:${track.albumId}' : 'track:${track.id}';
+
+    void mergeRecord(_ListeningRecord candidate) {
+      final key = recordKey(candidate.track);
+      final existing = records[key];
+      if (existing == null || candidate.updatedAt > existing.updatedAt) {
+        records[key] = candidate;
+      }
+    }
+
     for (final raw in _cloudHistory) {
       final track = Track.fromApi({
         'trackId': raw['track_id'],
@@ -1470,17 +1521,63 @@ class _ListeningPageState extends State<ListeningPage>
         'duration': raw['duration'],
         'cover_url': raw['cover_url'],
       });
-      final record = _ListeningRecord(
-        track,
-        (raw['position'] as num).toDouble(),
-        ((raw['updated_at'] as num) * 1000).toInt(),
-        raw['accountIdentity'] as String,
+      mergeRecord(
+        _ListeningRecord(
+          track,
+          (raw['position'] as num).toDouble(),
+          ((raw['updated_at'] as num) * 1000).toInt(),
+          raw['accountIdentity'] as String,
+        ),
       );
-      if (records[track.id] == null ||
-          record.updatedAt > records[track.id]!.updatedAt) {
-        records[track.id] = record;
+    }
+
+    final officialPending = _runtime.storage.state['officialProgress'];
+    if (officialPending is Map) {
+      for (final identity in _sources.keys) {
+        final pending = officialPending[identity];
+        if (pending is! Map) continue;
+        for (final entry in pending.values) {
+          if (entry is! Map || entry['track'] is! Map) continue;
+          try {
+            final track = Track.fromJson(xmlyMap(entry['track']));
+            final pos = (entry['position'] as num?)?.toDouble() ?? 0.0;
+            final endedAt = (entry['ended_at_ms'] as num?)?.toInt() ?? 0;
+            if (endedAt > 0) {
+              mergeRecord(_ListeningRecord(track, pos, endedAt, identity));
+            }
+          } on XmlyException {
+            continue;
+          } on FormatException {
+            continue;
+          }
+        }
       }
     }
+
+    final currentTrack = _runtime.player.current;
+    final currentIdentity = _runtime.player.playbackIdentity;
+    if (currentTrack != null && _sources.containsKey(currentIdentity)) {
+      final libraries = _runtime.storage.state['library'];
+      final lib = libraries is Map ? libraries[currentIdentity] : null;
+      final progressMap = lib is Map ? lib['playbackProgress'] : null;
+      final saved = progressMap is Map ? progressMap[currentTrack.id] : null;
+      final savedPos = saved is Map && saved['position'] is num
+          ? (saved['position'] as num).toDouble()
+          : 0.0;
+      final savedAt = saved is Map && saved['updatedAt'] is int
+          ? saved['updatedAt'] as int
+          : 0;
+      final livePos = _runtime.player.position > 0
+          ? _runtime.player.position
+          : savedPos;
+      final liveAt = math.max(savedAt, _lastPlayerTrackAt);
+      if (liveAt > 0) {
+        mergeRecord(
+          _ListeningRecord(currentTrack, livePos, liveAt, currentIdentity),
+        );
+      }
+    }
+
     return records.values.where((row) {
       AppLog.instance.trace(
         "lib/pages/listening_page.dart::_ListeningPageState._history.closure#1",
@@ -1602,7 +1699,7 @@ class _ListeningPageState extends State<ListeningPage>
         ? (position / duration).clamp(0.0, 1.0).toDouble()
         : null;
     return Padding(
-      padding: EdgeInsets.fromLTRB(compact ? 8 : 14, 0, compact ? 8 : 14, 10),
+      padding: const EdgeInsets.only(bottom: 10),
       child: LiquidGlassCard(
         borderRadius: BorderRadius.circular(20),
         padding: EdgeInsets.symmetric(
@@ -1787,37 +1884,71 @@ class _ListeningPageState extends State<ListeningPage>
       "lib/pages/listening_page.dart::_ListeningPageState._dated",
     );
 
-    final rows = <Object>[];
-    String? previous;
-    for (final item in items) {
-      final day = _day(timestamp(item));
-      if (day != previous) {
-        rows.add(day);
-        previous = day;
-      }
-      rows.add(item as Object);
-    }
-    return AppScrollbar(
-      child: CustomScrollView(
-        slivers: [
-          for (final header in headers) SliverToBoxAdapter(child: header),
-          if (items.isEmpty && footer == null)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: _empty(emptyMessage),
-            ),
-          SliverList.builder(
-            itemCount: rows.length + (footer == null ? 0 : 1),
-            itemBuilder: (_, index) {
-              AppLog.instance.trace(
-                "lib/pages/listening_page.dart::_ListeningPageState._dated.closure#1",
-              );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final twoColumn = constraints.maxWidth >= 640;
+        final compact = MediaQuery.sizeOf(context).width < 320;
+        final horizontalPadding = compact ? 8.0 : 14.0;
+        final rows = <Object>[];
+        if (twoColumn) {
+          String? previous;
+          List<T>? pair;
+          for (final item in items) {
+            final day = _day(timestamp(item));
+            if (day != previous) {
+              if (pair != null) {
+                rows.add(pair);
+                pair = null;
+              }
+              rows.add(day);
+              previous = day;
+            }
+            if (pair == null) {
+              pair = [item];
+            } else {
+              pair.add(item);
+              rows.add(pair);
+              pair = null;
+            }
+          }
+          if (pair != null) rows.add(pair);
+        } else {
+          String? previous;
+          for (final item in items) {
+            final day = _day(timestamp(item));
+            if (day != previous) {
+              rows.add(day);
+              previous = day;
+            }
+            rows.add(item as Object);
+          }
+        }
+        return AppScrollbar(
+          child: CustomScrollView(
+            slivers: [
+              for (final header in headers) SliverToBoxAdapter(child: header),
+              if (items.isEmpty && footer == null)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _empty(emptyMessage),
+                ),
+              SliverList.builder(
+                itemCount: rows.length + (footer == null ? 0 : 1),
+                itemBuilder: (_, index) {
+                  AppLog.instance.trace(
+                    "lib/pages/listening_page.dart::_ListeningPageState._dated.closure#1",
+                  );
 
-              if (index == rows.length) return footer!;
-              final row = rows[index];
-              return row is String
-                  ? Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                  if (index == rows.length) return footer!;
+                  final row = rows[index];
+                  if (row is String) {
+                    return Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        horizontalPadding,
+                        12,
+                        horizontalPadding,
+                        6,
+                      ),
                       child: AdaptiveText(
                         row,
                         style: Theme.of(context).textTheme.labelLarge?.copyWith(
@@ -1825,12 +1956,37 @@ class _ListeningPageState extends State<ListeningPage>
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
-                    )
-                  : tile(row as T);
-            },
+                    );
+                  }
+                  if (row is List<T>) {
+                    return Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: horizontalPadding,
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: tile(row[0])),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: row.length > 1
+                                ? tile(row[1])
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+                  return Padding(
+                    padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                    child: tile(row as T),
+                  );
+                },
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -2030,12 +2186,7 @@ class _ListeningPageState extends State<ListeningPage>
         final theme = Theme.of(context);
         final colors = theme.colorScheme;
         return Padding(
-          padding: EdgeInsets.fromLTRB(
-            compact ? 8 : 14,
-            0,
-            compact ? 8 : 14,
-            10,
-          ),
+          padding: const EdgeInsets.only(bottom: 10),
           child: LiquidGlassCard(
             key: ValueKey('subscription-${row.album.id}'),
             borderRadius: BorderRadius.circular(20),
@@ -2236,46 +2387,14 @@ class _ListeningPageState extends State<ListeningPage>
     );
 
     final items = _favorites.where(_matches).toList();
-    return AppScrollbar(
-      child: ListView.builder(
-        itemCount: items.length + 2 + (_moreFavorites ? 1 : 0),
-        itemBuilder: (_, index) {
-          AppLog.instance.trace(
-            "lib/pages/listening_page.dart::_ListeningPageState._favoritesTab.closure#1",
-          );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final twoColumn = constraints.maxWidth >= 640;
+        final compact = MediaQuery.sizeOf(context).width < 320;
+        final horizontalPadding = compact ? 8.0 : 14.0;
+        final rowCount = twoColumn ? (items.length + 1) ~/ 2 : items.length;
 
-          if (index == 0)
-            return Column(
-              children: [
-                _sectionState(3, () {
-                  AppLog.instance.trace(
-                    "lib/pages/listening_page.dart::_ListeningPageState._favoritesTab.closure#1.closure#1",
-                  );
-
-                  _loadFavorites(reset: true);
-                }),
-                if (_signedIn && _query.isNotEmpty)
-                  _favoriteSearchStatus(items.length),
-              ],
-            );
-          if (index == 1)
-            return items.isEmpty
-                ? _empty(
-                    !_signedIn
-                        ? '登录后查看收藏'
-                        : _query.isEmpty
-                        ? '暂无收藏'
-                        : _moreFavorites ||
-                              _busy[3] ||
-                              _errors[3] != null ||
-                              _favoritePage == 0
-                        ? '已加载收藏中没有匹配项'
-                        : '全部收藏中没有匹配项',
-                  )
-                : const SizedBox.shrink();
-          if (index == items.length + 2)
-            return _moreButton(3, '加载更多收藏', _loadFavorites);
-          final track = items[index - 2];
+        Widget buildFavoriteTile(Track track) {
           final owners = _owners(3, track.id), identity = owners.first.identity;
           return _trackTile(
             track,
@@ -2313,8 +2432,77 @@ class _ListeningPageState extends State<ListeningPage>
               _removeFavorite(track, owners);
             },
           );
-        },
-      ),
+        }
+
+        return AppScrollbar(
+          child: ListView.builder(
+            itemCount: rowCount + 2 + (_moreFavorites ? 1 : 0),
+            itemBuilder: (_, index) {
+              AppLog.instance.trace(
+                "lib/pages/listening_page.dart::_ListeningPageState._favoritesTab.closure#1",
+              );
+
+              if (index == 0) {
+                return Column(
+                  children: [
+                    _sectionState(3, () {
+                      AppLog.instance.trace(
+                        "lib/pages/listening_page.dart::_ListeningPageState._favoritesTab.closure#1.closure#1",
+                      );
+
+                      _loadFavorites(reset: true);
+                    }),
+                    if (_signedIn && _query.isNotEmpty)
+                      _favoriteSearchStatus(items.length),
+                  ],
+                );
+              }
+              if (index == 1) {
+                return items.isEmpty
+                    ? _empty(
+                        !_signedIn
+                            ? '登录后查看收藏'
+                            : _query.isEmpty
+                            ? '暂无收藏'
+                            : _moreFavorites ||
+                                  _busy[3] ||
+                                  _errors[3] != null ||
+                                  _favoritePage == 0
+                            ? '已加载收藏中没有匹配项'
+                            : '全部收藏中没有匹配项',
+                      )
+                    : const SizedBox.shrink();
+              }
+              if (index == rowCount + 2) {
+                return _moreButton(3, '加载更多收藏', _loadFavorites);
+              }
+              if (twoColumn) {
+                final leftIndex = (index - 2) * 2;
+                final rightIndex = leftIndex + 1;
+                return Padding(
+                  padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: buildFavoriteTile(items[leftIndex])),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: rightIndex < items.length
+                            ? buildFavoriteTile(items[rightIndex])
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ),
+                );
+              }
+              return Padding(
+                padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                child: buildFavoriteTile(items[index - 2]),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 
@@ -2582,7 +2770,7 @@ class _ListeningPageState extends State<ListeningPage>
 
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 960),
+        constraints: const BoxConstraints(maxWidth: 1160),
         child: NestedScrollView(
           headerSliverBuilder: (context, innerBoxIsScrolled) {
             AppLog.instance.trace(

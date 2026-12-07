@@ -66,7 +66,7 @@ class AppLog {
   // Before profile settings are available, retain milestones, not method traces.
   AppLogLevel _level = AppLogLevel.info;
   bool _pendingError = false;
-  bool promptLogUpload = true;
+  bool promptLogUpload = false;
   final _status = StreamController<void>.broadcast();
   final _errors = StreamController<void>.broadcast();
   final _errorScopeKey = Object();

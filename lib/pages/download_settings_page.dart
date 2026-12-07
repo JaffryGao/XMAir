@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -34,8 +33,6 @@ class _DownloadSettingsPageState extends State<DownloadSettingsPage>
   }
 
   bool _disposing = false;
-  Timer? _textSaveTimer;
-  final Map<String, Object> _pendingText = {};
   ScaffoldMessengerState? _messenger;
   bool? _batteryExempt;
   bool _requestingBattery = false;
@@ -70,7 +67,6 @@ class _DownloadSettingsPageState extends State<DownloadSettingsPage>
       "lib/pages/download_settings_page.dart::_DownloadSettingsPageState.didChangeAppLifecycleState",
     );
 
-    if (state != AppLifecycleState.resumed) unawaited(_flushText());
     if (state == AppLifecycleState.resumed) _readBatteryStatus();
   }
 
@@ -171,7 +167,6 @@ class _DownloadSettingsPageState extends State<DownloadSettingsPage>
     );
 
     _disposing = true;
-    unawaited(_flushText());
     if (Platform.isAndroid) WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -185,50 +180,11 @@ class _DownloadSettingsPageState extends State<DownloadSettingsPage>
         const {};
   }
 
-  void _editText(String key, Object? value) {
-    AppLog.instance.trace(
-      "lib/pages/download_settings_page.dart::_DownloadSettingsPageState._editText",
-    );
-
-    if (value == null) {
-      _pendingText.remove(key);
-    } else {
-      _pendingText[key] = value;
-    }
-    _textSaveTimer?.cancel();
-    if (_pendingText.isNotEmpty) {
-      _textSaveTimer = Timer(const Duration(milliseconds: 400), () {
-        AppLog.instance.trace(
-          "lib/pages/download_settings_page.dart::_DownloadSettingsPageState._editText.closure#1",
-        );
-        unawaited(_flushText());
-      });
-    }
-  }
-
-  Map<String, Object> _takeText() {
-    AppLog.instance.trace(
-      "lib/pages/download_settings_page.dart::_DownloadSettingsPageState._takeText",
-    );
-
-    _textSaveTimer?.cancel();
-    final values = Map<String, Object>.from(_pendingText);
-    _pendingText.clear();
-    return values;
-  }
-
-  Future<void> _flushText() {
-    AppLog.instance.trace(
-      "lib/pages/download_settings_page.dart::_DownloadSettingsPageState._flushText",
-    );
-    return _save(_takeText());
-  }
-
   Future<void> _set(String key, Object value) {
     AppLog.instance.trace(
       "lib/pages/download_settings_page.dart::_DownloadSettingsPageState._set",
     );
-    return _save({..._takeText(), key: value});
+    return _save({key: value});
   }
 
   Future<void> _save(Map<String, Object> values) {
@@ -301,43 +257,6 @@ class _DownloadSettingsPageState extends State<DownloadSettingsPage>
           });
       }
     });
-  }
-
-  static String? _filenameError(String? text) {
-    AppLog.instance.trace(
-      "lib/pages/download_settings_page.dart::_DownloadSettingsPageState._filenameError",
-    );
-
-    final value = text ?? '';
-    if (value.contains('/') ||
-        value.contains(r'\') ||
-        value == '.' ||
-        value == '..') {
-      return '文件名不能包含目录路径，请使用“按专辑建立文件夹”';
-    }
-    final tokens = RegExp(r'\{([^{}]+)\}').allMatches(value).map((match) {
-      AppLog.instance.trace(
-        "lib/pages/download_settings_page.dart::_DownloadSettingsPageState._filenameError.closure#1",
-      );
-      return match[1]!;
-    });
-    if (value.trim().isEmpty ||
-        tokens.any((token) {
-          AppLog.instance.trace(
-            "lib/pages/download_settings_page.dart::_DownloadSettingsPageState._filenameError.closure#2",
-          );
-          return !const {
-            'index',
-            'title',
-            'trackId',
-            'album',
-            'albumId',
-          }.contains(token);
-        }) ||
-        value.replaceAll(RegExp(r'\{[^{}]+\}'), '').contains(RegExp(r'[{}]'))) {
-      return '文件名格式包含无效变量，尚未保存';
-    }
-    return null;
   }
 
   Future<void> _directory() {
@@ -433,81 +352,6 @@ class _DownloadSettingsPageState extends State<DownloadSettingsPage>
           });
       }
     });
-  }
-
-  Widget _number(
-    String key,
-    String title,
-    int fallback,
-    int minimum,
-    int maximum,
-  ) {
-    AppLog.instance.trace(
-      "lib/pages/download_settings_page.dart::_DownloadSettingsPageState._number",
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        const SizedBox(height: 6),
-        TextFormField(
-          key: ValueKey(key),
-          initialValue: '${_settings[key] ?? fallback}',
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(
-            hintText: '$minimum–$maximum',
-            helperText: '$minimum–$maximum',
-            errorMaxLines: 3,
-          ),
-          autovalidateMode: AutovalidateMode.onUserInteraction,
-          validator: (text) {
-            AppLog.instance.trace(
-              "lib/pages/download_settings_page.dart::_DownloadSettingsPageState._number.closure#1",
-            );
-
-            final value = int.tryParse(text ?? '');
-            return value == null || value < minimum || value > maximum
-                ? '请输入 $minimum–$maximum 的整数，当前输入尚未保存'
-                : null;
-          },
-          onChanged: (text) {
-            AppLog.instance.trace(
-              "lib/pages/download_settings_page.dart::_DownloadSettingsPageState._number.closure#2",
-            );
-
-            final value = int.tryParse(text);
-            _editText(
-              key,
-              value != null && value >= minimum && value <= maximum
-                  ? value
-                  : null,
-            );
-          },
-          onTapOutside: (_) {
-            AppLog.instance.trace(
-              "lib/pages/download_settings_page.dart::_DownloadSettingsPageState._number.closure#3",
-            );
-
-            unawaited(_flushText());
-            FocusManager.instance.primaryFocus?.unfocus();
-          },
-          onFieldSubmitted: (text) {
-            AppLog.instance.trace(
-              "lib/pages/download_settings_page.dart::_DownloadSettingsPageState._number.closure#4",
-            );
-
-            final value = int.tryParse(text);
-            if (value != null && value >= minimum && value <= maximum)
-              _set(key, value);
-          },
-        ),
-      ],
-    );
   }
 
   @override
@@ -632,136 +476,12 @@ class _DownloadSettingsPageState extends State<DownloadSettingsPage>
                 collapsedShape: const Border(),
                 title: Text('高级设置', style: theme.textTheme.titleMedium),
                 subtitle: Text(
-                  '并发数、命名规则、缓存与后台权限',
+                  '缓存清理与后台运行权限',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),
                 ),
                 children: [
-                  _number('parallelism', '同时下载数量', 3, 1, 6),
-                  const SizedBox(height: 14),
-                  _number('retryLimit', '限流重试上限', 3, 0, 1000),
-                  const SizedBox(height: 6),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      '限流后至少等待 5 分钟；0 表示不自动重试。',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  _number('minimumFreeMiB', '最低剩余空间（MiB）', 512, 512, 1048576),
-                  const SizedBox(height: 16),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      '文件名格式',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  TextFormField(
-                    key: const ValueKey('filenamePattern'),
-                    initialValue:
-                        _settings['filenamePattern'] as String? ??
-                        '{index} - {title} [{trackId}]',
-                    decoration: const InputDecoration(
-                      hintText: '{index} - {title} [{trackId}]',
-                      helperText: '{index} {title} {trackId} {album} {albumId}',
-                      helperMaxLines: 2,
-                      errorMaxLines: 3,
-                    ),
-                    autovalidateMode: AutovalidateMode.onUserInteraction,
-                    validator: _filenameError,
-                    onChanged: (value) {
-                      AppLog.instance.trace(
-                        "lib/pages/download_settings_page.dart::_DownloadSettingsPageState.build.closure#3",
-                      );
-                      _editText(
-                        'filenamePattern',
-                        _filenameError(value) == null ? value : null,
-                      );
-                    },
-                    onTapOutside: (_) {
-                      AppLog.instance.trace(
-                        "lib/pages/download_settings_page.dart::_DownloadSettingsPageState.build.closure#4",
-                      );
-
-                      unawaited(_flushText());
-                      FocusManager.instance.primaryFocus?.unfocus();
-                    },
-                    onFieldSubmitted: (value) {
-                      AppLog.instance.trace(
-                        "lib/pages/download_settings_page.dart::_DownloadSettingsPageState.build.closure#5",
-                      );
-
-                      if (_filenameError(value) == null) {
-                        _set('filenamePattern', value);
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      '同名文件处理',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  DropdownButtonFormField<String>(
-                    initialValue: _settings['conflict'] as String? ?? 'skip',
-                    isExpanded: true,
-                    items: const [
-                      DropdownMenuItem(value: 'skip', child: Text('校验后跳过')),
-                      DropdownMenuItem(
-                        value: 'overwrite',
-                        child: Text('新文件完成后替换'),
-                      ),
-                      DropdownMenuItem(value: 'number', child: Text('自动加编号')),
-                    ],
-                    onChanged: (value) {
-                      AppLog.instance.trace(
-                        "lib/pages/download_settings_page.dart::_DownloadSettingsPageState.build.closure#6",
-                      );
-
-                      if (value != null) _set('conflict', value);
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('暂停播放时同步暂停下载'),
-                    value:
-                        _settings['pauseDownloadWithPlayback'] as bool? ??
-                        false,
-                    onChanged: (value) {
-                      AppLog.instance.trace(
-                        "lib/pages/download_settings_page.dart::_DownloadSettingsPageState.build.closure#7",
-                      );
-                      _set('pauseDownloadWithPlayback', value);
-                    },
-                  ),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('定时结束后继续下载'),
-                    value:
-                        _settings['continueDownloadAfterSleep'] as bool? ??
-                        false,
-                    onChanged: (value) {
-                      AppLog.instance.trace(
-                        "lib/pages/download_settings_page.dart::_DownloadSettingsPageState.build.closure#8",
-                      );
-                      _set('continueDownloadAfterSleep', value);
-                    },
-                  ),
-                  const Divider(height: 20),
                   const ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: Icon(Icons.link_off),

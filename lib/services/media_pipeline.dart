@@ -221,7 +221,7 @@ class MediaPipeline {
       final download = task.settings['download'] as Map? ?? const {};
       await paths.checkRoot(
         task.rootDirectory,
-        minimumFreeMiB: download['minimumFreeMiB'] as int? ?? 512,
+        minimumFreeMiB: download['minimumFreeMiB'] as int? ?? 128,
       );
       await control.checkpoint();
       var cache = _caches[task.id];

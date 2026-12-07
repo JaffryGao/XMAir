@@ -262,6 +262,7 @@ class _ShellPageState extends State<ShellPage> {
                     ),
                     ListeningPage(
                       runtime: widget.runtime,
+                      isActive: _selectedIndex == 1,
                       onDownload: _download,
                       onPlayAlbum: widget.runtime.player.playAlbum,
                     ),
@@ -282,7 +283,7 @@ class _ShellPageState extends State<ShellPage> {
           child: Scaffold(
             backgroundColor: Colors.transparent,
             extendBody: showFloatingBottomNav,
-            appBar: useRail || usesWindowHeader
+            appBar: usesWindowHeader
                 ? AppHeader(
                     showBrand: !compact,
                     title: AdaptiveText(_destinations[_selectedIndex].label),
@@ -332,13 +333,13 @@ class _ShellPageState extends State<ShellPage> {
               fit: StackFit.expand,
               children: [
                 SafeArea(
-                  top: !(useRail || usesWindowHeader),
+                  top: !usesWindowHeader,
                   bottom: useRail,
                   child: Row(
                     children: [
                       if (useRail)
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+                          padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
                           child: LiquidGlassSurface(
                             tone: GlassTone.chrome,
                             sigma: 22,
@@ -346,15 +347,27 @@ class _ShellPageState extends State<ShellPage> {
                             borderRadius: BorderRadius.circular(28),
                             key: const ValueKey('shellNavigation'),
                             child: Padding(
-                              padding: const EdgeInsets.fromLTRB(8, 16, 8, 16),
+                              padding: const EdgeInsets.fromLTRB(8, 14, 8, 14),
                               child: Column(
                                 children: [
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 10),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(10),
+                                      child: Image.asset(
+                                        'assets/branding/xmair_icon.png',
+                                        width: 30,
+                                        height: 30,
+                                        fit: BoxFit.cover,
+                                      ),
+                                    ),
+                                  ),
                                   Expanded(
                                     child: NavigationRail(
                                       extended: expandedRail,
-                                      minWidth: 70,
-                                      minExtendedWidth: 168,
-                                      groupAlignment: -1,
+                                      minWidth: 64,
+                                      minExtendedWidth: 164,
+                                      groupAlignment: 0,
                                       scrollable: true,
                                       labelType: expandedRail
                                           ? NavigationRailLabelType.none
@@ -377,11 +390,11 @@ class _ShellPageState extends State<ShellPage> {
                                       ),
                                       selectedIconTheme: IconThemeData(
                                         color: colors.primary,
-                                        size: 23,
+                                        size: 22,
                                       ),
                                       unselectedIconTheme: IconThemeData(
                                         color: colors.onSurfaceVariant,
-                                        size: 23,
+                                        size: 22,
                                       ),
                                       onDestinationSelected: _select,
                                       selectedIndex: _selectedIndex,
@@ -393,6 +406,9 @@ class _ShellPageState extends State<ShellPage> {
                                         );
 
                                         return NavigationRailDestination(
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 4,
+                                          ),
                                           label: Text(
                                             destination.label,
                                             maxLines: 1,
@@ -420,18 +436,32 @@ class _ShellPageState extends State<ShellPage> {
                                       if (!hasTrack) {
                                         return const SizedBox.shrink();
                                       }
-                                      return Padding(
-                                        padding: const EdgeInsets.only(top: 12),
-                                        child: SizedBox(
-                                          width: 56,
-                                          height: 56,
-                                          child: PlayerPanel(
-                                            runtime: widget.runtime,
-                                            integratedMini: true,
-                                            miniPlayerKey: widget.miniPlayerKey,
-                                            onExpand: widget.onExpandPlayer,
+                                      return Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 8,
+                                            ),
+                                            child: Divider(
+                                              height: 1,
+                                              color: colors.onSurface
+                                                  .withValues(alpha: 0.08),
+                                            ),
                                           ),
-                                        ),
+                                          SizedBox(
+                                            width: 54,
+                                            height: 54,
+                                            child: PlayerPanel(
+                                              runtime: widget.runtime,
+                                              integratedMini: true,
+                                              miniPlayerKey:
+                                                  widget.miniPlayerKey,
+                                              onExpand: widget.onExpandPlayer,
+                                            ),
+                                          ),
+                                        ],
                                       );
                                     },
                                   ),

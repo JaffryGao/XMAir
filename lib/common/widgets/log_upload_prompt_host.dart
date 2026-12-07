@@ -421,7 +421,7 @@ class _LogUploadDialogState extends State<_LogUploadDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('请到 GitHub 反馈问题，并附上日志。可在“设置 → 开发”导出。'),
+            const Text('请到 GitHub 反馈问题，并附上日志。'),
             if (_message != null) ...[
               const SizedBox(height: 12),
               Text(_message!),

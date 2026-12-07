@@ -159,24 +159,23 @@ class _SettingsPageState extends State<SettingsPage> {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     return ListView(
       padding: EdgeInsets.fromLTRB(
-        wide ? 10 : 14,
+        wide ? 16 : 14,
         wide ? 12 : 8,
-        wide ? 10 : 14,
+        wide ? 8 : 14,
         wide ? 16 : 16 + bottomInset,
       ),
       children: [
-        if (!wide)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 4, 4, 14),
-            child: Text(
-              '设置',
-              style: theme.textTheme.headlineLarge?.copyWith(
-                fontSize: 30,
-                fontWeight: FontWeight.w600,
-                height: 1.3,
-              ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(4, 4, 4, wide ? 12 : 14),
+          child: Text(
+            '设置',
+            style: theme.textTheme.headlineLarge?.copyWith(
+              fontSize: wide ? 28 : 30,
+              fontWeight: FontWeight.w600,
+              height: 1.3,
             ),
           ),
+        ),
         LiquidGlassCard(
           borderRadius: BorderRadius.circular(24),
           padding: const EdgeInsets.symmetric(vertical: 6),
@@ -261,21 +260,22 @@ class _SettingsPageState extends State<SettingsPage> {
         );
 
         final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-        if (constraints.maxWidth < 840 ||
-            constraints.maxWidth < 240 + 560 * textScale) {
+        if (constraints.maxWidth < 680 ||
+            constraints.maxWidth < 232 + 420 * textScale) {
           return _list(false);
         }
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(width: 240, child: _list(true)),
-            VerticalDivider(
-              width: 1,
-              color: Theme.of(context).colorScheme.outline
-                  .withValues(alpha: 0.1),
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1120),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(width: 248, child: _list(true)),
+                const SizedBox(width: 8),
+                Expanded(child: _detail(_section)),
+              ],
             ),
-            Expanded(child: _detail(_section)),
-          ],
+          ),
         );
       },
     );
@@ -454,9 +454,12 @@ class _AppearanceSettingsState extends State<_AppearanceSettings> {
         final activePrimary = appearance.effectiveSeedColor;
         final activeSecondary = appearance.effectiveSecondaryColor;
 
-        return ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
             AdaptiveText('外观', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
             if (appearance.error != null)
@@ -635,6 +638,8 @@ class _AppearanceSettingsState extends State<_AppearanceSettings> {
               ),
             ],
           ],
+        ),
+          ),
         );
       },
     );
@@ -720,9 +725,12 @@ class _AboutSettings extends StatelessWidget {
         AppLog.instance.trace(
           "lib/pages/settings_page.dart::_AboutSettings.build.closure#1",
         );
-        return ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
             Row(
               children: [
                 ClipRRect(
@@ -947,6 +955,8 @@ class _AboutSettings extends StatelessWidget {
               },
             ),
           ],
+        ),
+          ),
         );
       },
     );
