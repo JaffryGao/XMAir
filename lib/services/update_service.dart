@@ -395,8 +395,72 @@ class UpdateService extends ChangeNotifier {
     AppLog.instance.trace(
       'lib/services/update_service.dart::UpdateService._latest',
     );
-    final data = await _githubRelease();
-    return data == null ? null : UpdateRelease.fromJson(data);
+    try {
+      final data = await _githubRelease();
+      return data == null ? null : UpdateRelease.fromJson(data);
+    } on DioException catch (failure, stack) {
+      _localFailure('Falling back to GitHub web release check', failure, stack);
+      return _githubWebLatest();
+    }
+  }
+
+  Future<UpdateRelease?> _githubWebLatest() async {
+    final latestResp = await _http.get<String>(
+      'https://github.com/JaffryGao/XMAir/releases/latest',
+      options: Options(
+        responseType: ResponseType.plain,
+        followRedirects: false,
+        validateStatus: (status) => status != null && status >= 200 && status < 400,
+        headers: const {'Accept': 'text/html', 'User-Agent': 'XMAir'},
+      ),
+      cancelToken: _cancel,
+    );
+    final location = latestResp.headers.value('location') ?? '';
+    final tagMatch = RegExp(
+      r'/JaffryGao/XMAir/releases/tag/([^/?#]+)',
+      caseSensitive: false,
+    ).firstMatch(location);
+    if (tagMatch == null) {
+      if (latestResp.statusCode == 404) return null;
+      throw const FormatException('无法从 GitHub 发布页解析最新版本');
+    }
+    final tag = Uri.decodeComponent(tagMatch.group(1)!);
+    final version = UpdateRelease.parseVersion(tag);
+    if (version.isPreRelease) return null;
+
+    final assetsResp = await _http.get<String>(
+      'https://github.com/JaffryGao/XMAir/releases/expanded_assets/${Uri.encodeComponent(tag)}',
+      options: Options(
+        responseType: ResponseType.plain,
+        followRedirects: true,
+        maxRedirects: 5,
+        headers: const {'Accept': 'text/html', 'User-Agent': 'XMAir'},
+      ),
+      cancelToken: _cancel,
+    );
+    final html = assetsResp.data ?? '';
+    final assetRegex = RegExp(
+      r'href="(/JaffryGao/XMAir/releases/download/' +
+          RegExp.escape(tag) +
+          r'/([^"?#]+))"[\s\S]{0,600}?(?:sha256:([a-fA-F0-9]{64}))?',
+      caseSensitive: false,
+    );
+    final assets = <_UpdateAsset>[];
+    final seenNames = <String>{};
+    for (final match in assetRegex.allMatches(html)) {
+      final path = match.group(1)!;
+      final name = Uri.decodeComponent(match.group(2)!);
+      if (!seenNames.add(name)) continue;
+      final sha = match.group(3)?.toLowerCase();
+      assets.add(
+        _UpdateAsset(
+          name,
+          Uri.https('github.com', path),
+          sha256: sha,
+        ),
+      );
+    }
+    return UpdateRelease._(tag, version, '发现新版本 $tag', assets);
   }
 
   Future<List<String>> _assetNames(UpdateRelease release) async {

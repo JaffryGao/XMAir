@@ -1,5 +1,9 @@
 # 更新日志
 
+## 1.0.3
+
+- 修复使用代理或共享出口 IP 时因 GitHub API 60 次/小时限流（403）导致关于页检查更新失败的问题，新增 GitHub 网页发布页无限制自动兜底。
+
 ## 1.0.2
 
 - 规范 Release APK 命名（`-android-arm64-v8a` / `-android-armeabi-v7a` / `-android-x86_64` / `-android-universal`），支持关于页检查更新直接应用内下载并调起安装。
