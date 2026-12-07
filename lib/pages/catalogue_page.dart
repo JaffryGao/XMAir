@@ -2069,14 +2069,32 @@ class _AlbumPageViewState extends State<AlbumPageView> {
           ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 700),
-            child: LiquidGlassSurface(
-              tone: GlassTone.elevated,
-              sigma: 24,
-              edge: GlassEdge.top,
-              borderRadius: BorderRadius.circular(26),
-              child: Material(
-                type: MaterialType.transparency,
-                child: Column(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? (Theme.of(context).scaffoldBackgroundColor == Colors.black
+                          ? const Color(0xFF161616)
+                          : Theme.of(context).colorScheme.surfaceContainerHigh)
+                    : Colors.white,
+                borderRadius: BorderRadius.circular(26),
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.outlineVariant
+                      .withValues(alpha: 0.35),
+                  width: 0.9,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.14),
+                    blurRadius: 24,
+                    offset: const Offset(0, 10),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(26),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Row(
@@ -2159,6 +2177,7 @@ class _AlbumPageViewState extends State<AlbumPageView> {
           ),
         ),
           ),
+            ),
         );
       },
     );
