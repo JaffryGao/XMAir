@@ -24,6 +24,7 @@ import 'pages/download_page.dart';
 import 'pages/player_panel.dart';
 import 'pages/mini_player_page.dart';
 import 'pages/window_close_preferences.dart';
+import 'services/android_platform.dart';
 import 'services/app_runtime.dart';
 import 'services/app_log.dart';
 import 'services/artwork_palette_service.dart';
@@ -848,7 +849,9 @@ class _MyAppState extends State<MyApp> with WindowListener {
                 "lib/app.dart::_MyAppState.build.closure#1.closure#2",
               );
 
-              if (!didPop && Platform.isAndroid) unawaited(onCloseRequested());
+              if (!didPop && Platform.isAndroid) {
+                unawaited(AndroidPlatform.moveToBackground());
+              }
             },
             child: ShellPage(
               appearance: _appearance,
