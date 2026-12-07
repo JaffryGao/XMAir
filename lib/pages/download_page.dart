@@ -1308,9 +1308,22 @@ class _DownloadPageState extends State<DownloadPage> {
           return job.state != 'completed' && job.state != 'cancelled';
         });
     final buttonStyle = OutlinedButton.styleFrom(
-      minimumSize: const Size(48, 48),
+      minimumSize: const Size(0, 34),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      visualDensity: VisualDensity.compact,
+      textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
+      side: BorderSide(
+        color: Theme.of(context).colorScheme.outlineVariant.withValues(
+          alpha: 0.45,
+        ),
+      ),
     );
-    final textStyle = TextButton.styleFrom(minimumSize: const Size(48, 48));
+    final textStyle = TextButton.styleFrom(
+      minimumSize: const Size(0, 34),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      visualDensity: VisualDensity.compact,
+      textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         AppLog.instance.trace(
@@ -1331,8 +1344,8 @@ class _DownloadPageState extends State<DownloadPage> {
                       TextField(
                         key: const ValueKey('downloadTaskSearch'),
                         decoration: const InputDecoration(
-                          labelText: '搜索任务',
-                          prefixIcon: Icon(Icons.search),
+                          hintText: '搜索任务',
+                          prefixIcon: Icon(Icons.search_rounded, size: 20),
                         ),
                         onChanged: (text) {
                           AppLog.instance.trace(
@@ -1359,13 +1372,13 @@ class _DownloadPageState extends State<DownloadPage> {
                                   (String, IconData, Future<void> Function())
                                 >[
                                   (
-                                    '全部暂停',
+                                    '暂停',
                                     Icons.pause,
                                     widget.runtime.pauseAllDownloads,
                                   ),
-                                  ('全部继续', Icons.download, _service.resumeAll),
+                                  ('继续', Icons.download, _service.resumeAll),
                                   (
-                                    '全部取消',
+                                    '取消',
                                     Icons.cancel_outlined,
                                     _confirmTaskRemoval,
                                   ),
@@ -1381,7 +1394,7 @@ class _DownloadPageState extends State<DownloadPage> {
                                         );
                                         _run(action);
                                       },
-                                icon: Icon(icon),
+                                icon: Icon(icon, size: 15),
                                 label: Text(label),
                               ),
                             if (!_selectingTasks)
@@ -1487,27 +1500,82 @@ class _DownloadPageState extends State<DownloadPage> {
               ),
             ),
             Expanded(
-              child: AppScrollbar(
-                child: ListView.builder(
-                  key: const PageStorageKey('compact-download-tasks'),
-                  itemCount: jobs.length + standalone.length,
-                  itemBuilder: (context, index) {
-                    AppLog.instance.trace(
-                      "lib/pages/download_page.dart::_DownloadPageState._taskList.closure#4.closure#7",
-                    );
-                    return index < jobs.length
-                        ? _albumJobCard(
-                            jobs[index],
-                            jobTasks[jobs[index].id] ?? const [],
-                            compact,
-                            jobs[index].taskIds
-                                .where(completedIds.contains)
-                                .length,
-                          )
-                        : _taskCard(standalone[index - jobs.length], compact);
-                  },
-                ),
-              ),
+              child: jobs.isEmpty && standalone.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 20,
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 56,
+                                height: 56,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Theme.of(context).colorScheme.primary
+                                      .withValues(alpha: 0.10),
+                                ),
+                                child: Icon(
+                                  Icons.cloud_download_outlined,
+                                  size: 26,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              Text(
+                                _taskFilter.isNotEmpty
+                                    ? '没有匹配的下载任务'
+                                    : '暂无下载任务',
+                                style: Theme.of(context).textTheme.titleSmall
+                                    ?.copyWith(fontWeight: FontWeight.w600),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                _taskFilter.isNotEmpty
+                                    ? '试试调整筛选关键词'
+                                    : '在专辑或声音菜单中选择下载，任务会显示在这里',
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                  : AppScrollbar(
+                      child: ListView.builder(
+                        key: const PageStorageKey('compact-download-tasks'),
+                        itemCount: jobs.length + standalone.length,
+                        itemBuilder: (context, index) {
+                          AppLog.instance.trace(
+                            "lib/pages/download_page.dart::_DownloadPageState._taskList.closure#4.closure#7",
+                          );
+                          return index < jobs.length
+                              ? _albumJobCard(
+                                  jobs[index],
+                                  jobTasks[jobs[index].id] ?? const [],
+                                  compact,
+                                  jobs[index].taskIds
+                                      .where(completedIds.contains)
+                                      .length,
+                                )
+                              : _taskCard(
+                                  standalone[index - jobs.length],
+                                  compact,
+                                );
+                        },
+                      ),
+                    ),
             ),
           ],
         );
@@ -2871,9 +2939,54 @@ class _DownloadPageState extends State<DownloadPage> {
                   ),
                 if (albums.isEmpty)
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    padding: const EdgeInsets.symmetric(vertical: 48),
                     child: Center(
-                      child: Text(downloaded ? '暂无已下载内容' : '暂无下载任务'),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 20,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 56,
+                              height: 56,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Theme.of(context).colorScheme.primary
+                                    .withValues(alpha: 0.10),
+                              ),
+                              child: Icon(
+                                downloaded
+                                    ? Icons.download_done_rounded
+                                    : Icons.cloud_download_outlined,
+                                size: 26,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            Text(
+                              downloaded ? '暂无已下载内容' : '暂无下载任务',
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.w600),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              downloaded
+                                  ? '下载完成的声音会保存在这里，支持离线收听'
+                                  : '在专辑或声音菜单中选择下载，任务会显示在这里',
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
+                                  ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
               ],

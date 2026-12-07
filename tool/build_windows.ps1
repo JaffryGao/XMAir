@@ -25,9 +25,6 @@ if (-not $SdkRoot) { $SdkRoot = Split-Path (Split-Path (Get-Command flutter.bat 
 $Flutter = Join-Path $SdkRoot 'bin\flutter.bat'
 $Dart = Join-Path $SdkRoot 'bin\dart.bat'
 $UploadSentrySymbols = $env:SENTRY_UPLOAD_SYMBOLS -ceq 'true'
-if ([string]::IsNullOrWhiteSpace($env:XIN_CLIENT_SECRET)) {
-    throw 'Release builds require process environment XIN_CLIENT_SECRET for the Xin update source.'
-}
 $innoCommand = Get-Command ISCC.exe -ErrorAction SilentlyContinue
 $InnoCompiler = if ($innoCommand) { $innoCommand.Source } else { $null }
 if (-not $InnoCompiler) {
@@ -202,10 +199,10 @@ function Assert-Replacement([string]$Target, [string]$Zip, [string]$NoFFmpegZip,
     $statusPath = Join-Path $Target 'RELEASE-STATUS.json'
     if (-not (Test-Path -LiteralPath $statusPath -PathType Leaf)) { throw 'Existing output has no ownership status.' }
     $status = Read-Json $statusPath
-    if ((Field $status 'application') -ne 'XMPlus' -or (Field $status 'package') -ne $PackageName -or
+    if ((Field $status 'application') -ne 'XMAir' -or (Field $status 'package') -ne $PackageName -or
         (Field $status 'status') -ne 'local-verification-only' -or
         (Field $status 'redistributionReady') -ne $false) {
-        throw 'Existing output is not a matching XMPlus private candidate.'
+        throw 'Existing output is not a matching XMAir private candidate.'
     }
     if ($hasZip) { Assert-PlainPath $Zip }
     if ($hasNoFFmpegZip) { Assert-PlainPath $NoFFmpegZip }
@@ -316,8 +313,8 @@ if ($pubspec -notmatch '(?m)^name:\s*xmly_flutter\s*$' -or -not $versionMatch.Su
 }
 $PackageVersion = $versionMatch.Groups['version'].Value
 $ReleaseVersion = $versionMatch.Groups['release'].Value
-$PackageName = "XMPlus-$ReleaseVersion-windows-x64"
-$SourceName = "XMPlus-$ReleaseVersion-source"
+$PackageName = "XMAir-$ReleaseVersion-windows-x64"
+$SourceName = "XMAir-$ReleaseVersion-source"
 if (-not [IO.Path]::IsPathRooted($OutputDirectory)) { $OutputDirectory = Join-Path $ProjectRoot $OutputDirectory }
 $dist = [IO.Path]::GetFullPath($OutputDirectory)
 $target = Join-Path $dist $PackageName
@@ -387,7 +384,7 @@ try {
         if (Test-Path -LiteralPath $obsolete -PathType Leaf) { Remove-Item -LiteralPath $obsolete }
     }
     $buildArguments = @('build', 'windows', '--release', '--no-pub')
-    foreach ($name in @('SENTRY_DSN', 'SENTRY_NON_PRODUCTION_DSN', 'SENTRY_ENVIRONMENT', 'XIN_CLIENT_SECRET')) {
+    foreach ($name in @('SENTRY_DSN', 'SENTRY_NON_PRODUCTION_DSN', 'SENTRY_ENVIRONMENT')) {
         $value = [Environment]::GetEnvironmentVariable($name, 'Process')
         if (-not [string]::IsNullOrWhiteSpace($value)) { $buildArguments += "--dart-define=$name=$value" }
     }
@@ -456,7 +453,7 @@ try {
     $nativeSdk = @($nativeManifest.components | Where-Object { $_.name -eq 'WebView2Loader, WIL, nlohmann.json' })[0]
     $origins = [ordered]@{
         schemaVersion = 1
-        application = "XMPlus $PackageVersion"
+        application = "XMAir $PackageVersion"
         notice = 'Hash-locked source-built Windows media payload. Source provenance is retained; source archives and relink objects are not bundled with the runtime or transferred by CI. Microsoft CRT DLLs are not redistributed.'
         flutter = [ordered]@{ version = $sdk.frameworkVersion; frameworkCommit = $sdk.frameworkRevision; engineCommit = $sdk.engineRevision; url = 'https://github.com/flutter/flutter' }
         upstreamEntries = $nativeManifest.aboutSourceEntry.upstreamEntries
@@ -477,7 +474,7 @@ try {
         sourceMaterialsComplete = (-not [bool]$RuntimeOnly)
         redistributionReady = $false
         distributionRequirement = 'Provide applicable corresponding-source access separately before public binary distribution; it is not bundled with this runtime package.'
-        schemaVersion = 1; application = 'XMPlus'; version = $PackageVersion; package = $PackageName
+        schemaVersion = 1; application = 'XMAir'; version = $PackageVersion; package = $PackageName
         status = $statusValue
         generatedAtUtc = [DateTime]::UtcNow.ToString('o'); blockers = @($blockers.ToArray())
         ffmpegReleaseCompliance = [ordered]@{ completeCorrespondingSource = (-not [bool]$RuntimeOnly); sourceBuild = $true }
@@ -541,7 +538,7 @@ try {
     Ensure-Directory $evidence
     Write-Json (Join-Path $evidence 'RELEASE-STATUS.json') $status
     $manifest = [ordered]@{
-        schemaVersion = 1; application = 'XMPlus'; version = $PackageVersion; buildMode = 'release'; target = 'windows-x64'
+        schemaVersion = 1; application = 'XMAir'; version = $PackageVersion; buildMode = 'release'; target = 'windows-x64'
         flutterVersion = $sdk.frameworkVersion; dartVersion = $sdk.dartSdkVersion
         frameworkRevision = $sdk.frameworkRevision; engineRevision = $sdk.engineRevision
         engineSha256 = $engineHash; pubspecLockSha256 = $lockHash; ffmpegExecutableSha256 = $nativeFFmpegHash

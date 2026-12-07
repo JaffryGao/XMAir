@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
-import "../../services/app_log.dart";
+import '../../services/app_log.dart';
+import 'liquid_glass_surface.dart';
 
-/// A quiet tab with a fixed label footprint and a short selection indicator.
+/// A liquid glass capsule tab with smooth selection transitions.
 class AppTabButton extends StatelessWidget {
   const AppTabButton({
     required this.label,
@@ -20,114 +21,101 @@ class AppTabButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     AppLog.instance.trace(
-      "lib/common/widgets/app_tab_button.dart::AppTabButton.build",
+      'lib/common/widgets/app_tab_button.dart::AppTabButton.build',
     );
 
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : const Duration(milliseconds: 160);
-    return Semantics(
-      selected: selected,
-      inMutuallyExclusiveGroup: true,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 240),
-        child: TextButton(
-          onPressed: onPressed,
-          style:
-              TextButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-                foregroundColor: selected
-                    ? colors.primary
-                    : colors.onSurfaceVariant,
-                backgroundColor: selected
-                    ? colors.primary.withValues(alpha: .055)
-                    : Colors.transparent,
-                textStyle: theme.textTheme.labelLarge?.copyWith(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ).copyWith(
-                animationDuration: duration,
-                overlayColor: WidgetStateProperty.resolveWith((states) {
-                  AppLog.instance.trace(
-                    "lib/common/widgets/app_tab_button.dart::AppTabButton.build.closure#1",
-                  );
+        : const Duration(milliseconds: 200);
+    final borderRadius = BorderRadius.circular(999);
 
-                  if (states.contains(WidgetState.focused)) {
-                    return colors.primary.withValues(alpha: .12);
-                  }
-                  if (states.contains(WidgetState.pressed)) {
-                    return colors.primary.withValues(alpha: .09);
-                  }
-                  if (states.contains(WidgetState.hovered)) {
-                    return colors.primary.withValues(alpha: .04);
-                  }
-                  return Colors.transparent;
-                }),
-                side: WidgetStateProperty.resolveWith((states) {
-                  AppLog.instance.trace(
-                    "lib/common/widgets/app_tab_button.dart::AppTabButton.build.closure#2",
-                  );
-
-                  return BorderSide(
-                    color: states.contains(WidgetState.focused)
-                        ? colors.primary.withValues(alpha: .5)
-                        : Colors.transparent,
-                  );
-                }),
-              ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (icon != null) ...[
-                    Icon(icon, size: 18),
-                    const SizedBox(width: 8),
-                  ],
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
+    final content = AnimatedContainer(
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      constraints: const BoxConstraints(minHeight: 40, maxWidth: 220),
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
+      decoration: BoxDecoration(
+        borderRadius: borderRadius,
+        gradient: selected
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  colors.primary.withValues(alpha: dark ? 0.34 : 0.18),
+                  colors.primary.withValues(alpha: dark ? 0.20 : 0.10),
+                ],
+              )
+            : LinearGradient(
+                colors: [
+                  colors.surface.withValues(alpha: dark ? 0.16 : 0.36),
+                  colors.surface.withValues(alpha: dark ? 0.10 : 0.24),
                 ],
               ),
-              const SizedBox(height: 6),
-              SizedBox(
-                width: 22,
-                height: 3,
-                child: AnimatedScale(
-                  scale: selected ? 1 : .6,
-                  duration: duration,
-                  curve: Curves.easeOutCubic,
-                  child: AnimatedOpacity(
-                    opacity: selected ? 1 : 0,
-                    duration: duration,
-                    curve: Curves.easeOutCubic,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: onPressed == null
-                            ? colors.onSurface.withValues(alpha: .38)
-                            : colors.primary,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
+        border: Border.all(
+          color: selected
+              ? Colors.white.withValues(alpha: dark ? 0.34 : 0.78)
+              : colors.onSurface.withValues(alpha: dark ? 0.08 : 0.06),
+          width: 0.9,
+        ),
+        boxShadow: selected
+            ? [
+                BoxShadow(
+                  color: colors.primary.withValues(alpha: dark ? 0.22 : 0.12),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
                 ),
+              ]
+            : const [],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(
+              icon,
+              size: 16,
+              color: selected ? colors.primary : colors.onSurfaceVariant,
+            ),
+            const SizedBox(width: 6),
+          ],
+          Flexible(
+            child: AnimatedDefaultTextStyle(
+              duration: duration,
+              curve: Curves.easeOutCubic,
+              style: theme.textTheme.labelLarge!.copyWith(
+                fontSize: 13.5,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: selected ? colors.primary : colors.onSurfaceVariant,
               ),
-            ],
+              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return Semantics(
+      selected: selected,
+      button: true,
+      inMutuallyExclusiveGroup: true,
+      label: label,
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: borderRadius,
+            onTap: onPressed,
+            child: selected
+                ? LiquidGlassSurface(
+                    tone: GlassTone.pill,
+                    borderRadius: borderRadius,
+                    child: content,
+                  )
+                : content,
           ),
         ),
       ),
@@ -137,14 +125,15 @@ class AppTabButton extends StatelessWidget {
 
 /// Keeps category rows at one height with horizontal scrolling.
 class AppTabStrip extends StatefulWidget {
-  const AppTabStrip({required this.children, super.key});
+  const AppTabStrip({required this.children, this.trailing, super.key});
 
   final List<Widget> children;
+  final Widget? trailing;
 
   @override
   State<AppTabStrip> createState() {
     AppLog.instance.trace(
-      "lib/common/widgets/app_tab_button.dart::AppTabStrip.createState",
+      'lib/common/widgets/app_tab_button.dart::AppTabStrip.createState',
     );
     return _AppTabStripState();
   }
@@ -156,7 +145,7 @@ class _AppTabStripState extends State<AppTabStrip> {
   @override
   void dispose() {
     AppLog.instance.trace(
-      "lib/common/widgets/app_tab_button.dart::_AppTabStripState.dispose",
+      'lib/common/widgets/app_tab_button.dart::_AppTabStripState.dispose',
     );
 
     _scroll.dispose();
@@ -166,7 +155,7 @@ class _AppTabStripState extends State<AppTabStrip> {
   @override
   Widget build(BuildContext context) {
     AppLog.instance.trace(
-      "lib/common/widgets/app_tab_button.dart::_AppTabStripState.build",
+      'lib/common/widgets/app_tab_button.dart::_AppTabStripState.build',
     );
     return ScrollConfiguration(
       behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
@@ -174,7 +163,13 @@ class _AppTabStripState extends State<AppTabStrip> {
         controller: _scroll,
         primary: false,
         scrollDirection: Axis.horizontal,
-        child: Row(mainAxisSize: MainAxisSize.min, children: widget.children),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ...widget.children,
+            if (widget.trailing != null) widget.trailing!,
+          ],
+        ),
       ),
     );
   }

@@ -7,10 +7,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show PredictiveBackEvent;
 
 import '../services/app_log.dart';
+import '../services/artwork_palette_service.dart';
 import '../storage/app_storage.dart';
 
 class AppAppearance extends ChangeNotifier {
-  static const defaultSeedColor = 0xFF245C56;
+  static const defaultSeedColor = 0xFF4F93F7;
 
   AppAppearance(this.storage) {
     AppLog.instance.trace("lib/common/theme.dart::AppAppearance.new");
@@ -23,6 +24,8 @@ class AppAppearance extends ChangeNotifier {
   Color _seedColor = const Color(defaultSeedColor);
   double _textScale = 1;
   bool _oledBlack = false;
+  bool _dynamicArtworkTheme = true;
+  ArtworkPalette? _artworkPalette;
   final _pending = <String, Object>{};
   String? error;
 
@@ -48,6 +51,7 @@ class AppAppearance extends ChangeNotifier {
     final color = value['seedColor'] ?? defaultSeedColor;
     final scale = value['textScale'] ?? 1;
     final oledBlack = value['oledBlack'] ?? false;
+    final dynamicArtworkTheme = value['dynamicArtworkTheme'] ?? true;
     if (color is! int ||
         color < 0 ||
         color > 0xFFFFFFFF ||
@@ -55,12 +59,14 @@ class AppAppearance extends ChangeNotifier {
         !scale.isFinite ||
         scale < 0.8 ||
         scale > 1.5 ||
-        oledBlack is! bool) {
+        oledBlack is! bool ||
+        dynamicArtworkTheme is! bool) {
       throw const FormatException('外观设置无效，请恢复有效备份');
     }
     _seedColor = Color(color);
     _textScale = scale.toDouble();
     _oledBlack = oledBlack;
+    _dynamicArtworkTheme = dynamicArtworkTheme;
   }
 
   Future<void> _save(Map<String, dynamic> changes) {
@@ -127,6 +133,45 @@ class AppAppearance extends ChangeNotifier {
   bool get oledBlack {
     AppLog.instance.trace("lib/common/theme.dart::AppAppearance.oledBlack.get");
     return _oledBlack;
+  }
+
+  bool get dynamicArtworkTheme => _dynamicArtworkTheme;
+
+  ArtworkPalette? get artworkPalette => _artworkPalette;
+
+  Color get effectiveSeedColor =>
+      _dynamicArtworkTheme && _artworkPalette != null
+      ? _artworkPalette!.primary
+      : _seedColor;
+
+  Color get effectiveSecondaryColor =>
+      _dynamicArtworkTheme && _artworkPalette != null
+      ? _artworkPalette!.secondary
+      : Color.lerp(_seedColor, const Color(0xFF466F8E), 0.48)!;
+
+  Color get effectiveAmbientColor =>
+      _dynamicArtworkTheme && _artworkPalette != null
+      ? _artworkPalette!.ambient
+      : _seedColor;
+
+  void updateArtworkPalette(ArtworkPalette? palette) {
+    if (_artworkPalette?.primary == palette?.primary &&
+        _artworkPalette?.secondary == palette?.secondary &&
+        _artworkPalette?.ambient == palette?.ambient) {
+      return;
+    }
+    _artworkPalette = palette;
+    if (_dynamicArtworkTheme) {
+      notifyListeners();
+    }
+  }
+
+  set dynamicArtworkTheme(bool value) {
+    if (!_pending.containsKey('dynamicArtworkTheme') &&
+        _dynamicArtworkTheme == value) {
+      return;
+    }
+    unawaited(_save({'dynamicArtworkTheme': value}));
   }
 
   set themeMode(ThemeMode value) {
@@ -215,18 +260,19 @@ ThemeData getThemeData({
     );
   }
   final buttonStyle = ButtonStyle(
-    minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
+    minimumSize: const WidgetStatePropertyAll(Size(48, 46)),
     padding: const WidgetStatePropertyAll(
       EdgeInsets.symmetric(horizontal: 20, vertical: 12),
     ),
     shape: WidgetStatePropertyAll(
-      RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
     ),
     shadowColor: const WidgetStatePropertyAll(Colors.transparent),
-    animationDuration: const Duration(milliseconds: 160),
+    animationDuration: const Duration(milliseconds: 180),
   );
-  final surfaceEdge = colorScheme.outlineVariant.withValues(alpha: .55);
-  final softShadow = colorScheme.shadow.withValues(alpha: dark ? .28 : .12);
+  final glassBorder = Colors.white.withValues(alpha: dark ? .20 : .68);
+  final glassFill = colorScheme.surface.withValues(alpha: dark ? .46 : .68);
+  final softShadow = Colors.black.withValues(alpha: dark ? .34 : .10);
   return ThemeData(
     useMaterial3: true,
     colorScheme: colorScheme,
@@ -265,17 +311,17 @@ ThemeData getThemeData({
       titleSpacing: 16,
       centerTitle: false,
       scrolledUnderElevation: 0,
-      backgroundColor: colorScheme.surface,
+      backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       titleTextStyle: TextStyle(
         fontFamily: fontFamily,
-        fontSize: 16,
-        fontWeight: FontWeight.normal,
+        fontSize: 17,
+        fontWeight: FontWeight.w600,
         color: colorScheme.onSurface,
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: isOled ? Colors.black : colorScheme.surfaceContainerLow,
+      backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       indicatorColor: colorScheme.primary.withValues(alpha: .1),
       indicatorShape: RoundedRectangleBorder(
@@ -292,7 +338,7 @@ ThemeData getThemeData({
       }),
     ),
     navigationRailTheme: NavigationRailThemeData(
-      backgroundColor: colorScheme.surface,
+      backgroundColor: Colors.transparent,
       indicatorShape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
       ),
@@ -350,49 +396,55 @@ ThemeData getThemeData({
     popupMenuTheme: PopupMenuThemeData(
       position: PopupMenuPosition.under,
       surfaceTintColor: Colors.transparent,
-      elevation: 8,
+      elevation: 10,
       shadowColor: softShadow,
-      color: colorScheme.surface,
+      color: isOled ? const Color(0xFF141414) : glassFill,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: surfaceEdge),
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: glassBorder),
       ),
     ),
     cardTheme: CardThemeData(
-      elevation: isOled ? 0 : .5,
+      elevation: 0,
       margin: EdgeInsets.zero,
-      color: colorScheme.surfaceContainerLow,
+      color: isOled
+          ? const Color(0xFF121212)
+          : colorScheme.surface.withValues(alpha: dark ? .30 : .56),
       shadowColor: softShadow,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: surfaceEdge),
+        borderRadius: BorderRadius.circular(22),
+        side: BorderSide(color: glassBorder, width: 0.9),
       ),
     ),
     dialogTheme: DialogThemeData(
-      elevation: 12,
+      elevation: 16,
       shadowColor: softShadow,
       surfaceTintColor: Colors.transparent,
-      barrierColor: colorScheme.scrim.withValues(alpha: dark ? .32 : .2),
+      barrierColor: Colors.black.withValues(alpha: dark ? .46 : .28),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: surfaceEdge),
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(color: glassBorder),
       ),
       titleTextStyle: TextStyle(
         fontFamily: fontFamily,
         fontSize: 18,
-        fontWeight: FontWeight.normal,
+        fontWeight: FontWeight.w600,
         color: colorScheme.onSurface,
       ),
-      backgroundColor: colorScheme.surface,
+      backgroundColor: isOled
+          ? const Color(0xFF141414)
+          : colorScheme.surfaceContainerLow,
       constraints: const BoxConstraints(minWidth: 280, maxWidth: 420),
     ),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: colorScheme.surface,
+      backgroundColor: isOled
+          ? const Color(0xFF121212)
+          : colorScheme.surfaceContainerLow,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
     ),
     tooltipTheme: TooltipThemeData(
@@ -434,19 +486,19 @@ ThemeData getThemeData({
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: colorScheme.surfaceContainerLow,
+      fillColor: colorScheme.surface.withValues(alpha: dark ? .34 : .62),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: glassBorder),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: glassBorder),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: colorScheme.primary, width: 2),
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: colorScheme.primary, width: 1.8),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(style: buttonStyle),

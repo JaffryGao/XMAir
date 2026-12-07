@@ -173,7 +173,7 @@ class MediaKitAudioDriver implements AudioDriver {
     MediaKit.ensureInitialized();
     // Independent pitch remains 1.0 while scaletempo changes playback rate.
     final player = Player(
-      configuration: const PlayerConfiguration(pitch: true, title: 'XMPlus'),
+      configuration: const PlayerConfiguration(pitch: true, title: 'XMAir'),
     );
     _player = player;
     _subscriptions.addAll([

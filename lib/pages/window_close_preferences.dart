@@ -206,7 +206,7 @@ class _WindowCloseChoiceDialogState extends State<WindowCloseChoiceDialog> {
             _option(
               action: WindowCloseAction.exit,
               icon: Icons.power_settings_new_rounded,
-              description: '停止播放并退出 XMPlus',
+              description: '停止播放并退出 XMAir',
             ),
             const SizedBox(height: 16),
             CheckboxListTile(

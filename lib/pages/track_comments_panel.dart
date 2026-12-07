@@ -7,6 +7,7 @@ import '../api/xmly_client.dart';
 import '../api/xmly_comments.dart';
 import '../models/xmly_models.dart';
 import '../common/widgets/app_scrollbar.dart';
+import '../common/widgets/liquid_glass_surface.dart';
 import '../common/widgets/logged_network_image.dart';
 import '../services/app_log.dart';
 import '../services/app_runtime.dart';
@@ -442,24 +443,18 @@ class _TrackCommentsPanelState extends State<TrackCommentsPanel> {
                   ),
                 ),
               ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surface,
-                  border: Border(
-                    top: BorderSide(
-                      color: theme.colorScheme.outlineVariant.withValues(
-                        alpha: .5,
-                      ),
-                      width: .5,
-                    ),
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 6, 4, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    LiquidGlassSurface(
+                      tone: GlassTone.chrome,
+                      sigma: 20,
+                      edge: GlassEdge.none,
+                      borderRadius: BorderRadius.circular(28),
+                      padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+                      child: Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Expanded(
@@ -469,61 +464,59 @@ class _TrackCommentsPanelState extends State<TrackCommentsPanel> {
                               minLines: 1,
                               maxLines: 4,
                               style: theme.textTheme.bodyMedium?.copyWith(
-                                height: 1.5,
+                                height: 1.45,
                               ),
                               textInputAction: TextInputAction.newline,
                               decoration: InputDecoration(
+                                filled: false,
                                 hintText: widget.runtime.client.accountAvailable
                                     ? '写评论…'
                                     : '登录后可发表评论',
                                 contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 14,
+                                  vertical: 10,
                                 ),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
                               ),
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          IconButton.filledTonal(
+                          const SizedBox(width: 8),
+                          IconButton.filled(
                             tooltip: '发送评论',
                             onPressed: _sending ? null : _send,
                             constraints: const BoxConstraints(
-                              minWidth: 48,
-                              minHeight: 48,
+                              minWidth: 42,
+                              minHeight: 42,
                             ),
                             style: IconButton.styleFrom(
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
+                              shape: const CircleBorder(),
                             ),
                             icon: _sending
                                 ? const SizedBox.square(
-                                    dimension: 20,
+                                    dimension: 18,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
                                     ),
                                   )
-                                : const Icon(Icons.send_outlined),
+                                : const Icon(Icons.arrow_upward_rounded),
                           ),
                         ],
                       ),
-                      if (_composeError != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(
-                            _composeError!,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.error,
-                            ),
+                    ),
+                    if (_composeError != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6, left: 12),
+                        child: Text(
+                          _composeError!,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.error,
+                          ),
                           ),
                         ),
                     ],
                   ),
                 ),
-              ),
             ],
           ),
         ),

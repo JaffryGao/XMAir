@@ -11,6 +11,7 @@ import 'package:path/path.dart' as p;
 import '../common/theme.dart';
 import '../common/widgets/adaptive_text.dart';
 import '../common/widgets/app_header.dart';
+import '../common/widgets/liquid_glass_surface.dart';
 import '../services/app_runtime.dart';
 import '../services/app_log.dart';
 import '../storage/app_storage.dart';
@@ -18,21 +19,15 @@ import '../services/update_service.dart';
 import 'account_page.dart';
 import 'backup_page.dart';
 import 'download_settings_page.dart';
-import 'developer_settings_page.dart';
-import 'media_settings_page.dart';
 import 'playback_settings_page.dart';
-import 'theme_color_editor.dart';
 import 'window_close_preferences.dart';
 
 enum _SettingsSection {
   account,
   download,
-  media,
   playback,
-  discovery,
   appearance,
   backup,
-  developer,
   about,
 }
 
@@ -67,20 +62,14 @@ class _SettingsPageState extends State<SettingsPage> {
       section: _SettingsSection.account,
     ),
     (
-      title: '下载',
-      icon: Icons.download_outlined,
-      section: _SettingsSection.download,
-    ),
-    (title: '媒体处理', icon: Icons.tune, section: _SettingsSection.media),
-    (
       title: '播放',
       icon: Icons.headphones_outlined,
       section: _SettingsSection.playback,
     ),
     (
-      title: '搜索与发现',
-      icon: Icons.explore_outlined,
-      section: _SettingsSection.discovery,
+      title: '下载',
+      icon: Icons.download_outlined,
+      section: _SettingsSection.download,
     ),
     (
       title: '外观',
@@ -91,11 +80,6 @@ class _SettingsPageState extends State<SettingsPage> {
       title: '备份与恢复',
       icon: Icons.settings_backup_restore,
       section: _SettingsSection.backup,
-    ),
-    (
-      title: '开发',
-      icon: Icons.developer_mode_outlined,
-      section: _SettingsSection.developer,
     ),
     (title: '关于', icon: Icons.info_outline, section: _SettingsSection.about),
   ];
@@ -108,12 +92,10 @@ class _SettingsPageState extends State<SettingsPage> {
       _SettingsSection.download => DownloadSettingsPage(
         runtime: widget.runtime,
       ),
-      _SettingsSection.media => MediaSettingsPage(runtime: widget.runtime),
       _SettingsSection.playback => PlaybackSettingsPage(
         runtime: widget.runtime,
         embedded: true,
       ),
-      _SettingsSection.discovery => _DiscoverySettings(runtime: widget.runtime),
       _SettingsSection.account => AccountPage(
         storage: widget.runtime.storage,
         accounts: widget.runtime.accounts,
@@ -127,9 +109,6 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
       _SettingsSection.appearance => _AppearanceSettings(
         appearance: widget.appearance,
-        runtime: widget.runtime,
-      ),
-      _SettingsSection.developer => DeveloperSettingsPage(
         runtime: widget.runtime,
       ),
       _SettingsSection.about => _AboutSettings(updates: widget.updates),
@@ -156,9 +135,12 @@ class _SettingsPageState extends State<SettingsPage> {
             AppLog.instance.trace(
               "lib/pages/settings_page.dart::_SettingsPageState._open.closure#2",
             );
-            return Scaffold(
-              appBar: AppHeader(title: AdaptiveText(title)),
-              body: SafeArea(child: _detail(section)),
+            return XMAirBackdrop(
+              child: Scaffold(
+                backgroundColor: Colors.transparent,
+                appBar: AppHeader(title: AdaptiveText(title)),
+                body: SafeArea(child: _detail(section)),
+              ),
             );
           },
         ),
@@ -172,27 +154,96 @@ class _SettingsPageState extends State<SettingsPage> {
     );
 
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     return ListView(
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      padding: EdgeInsets.fromLTRB(
+        wide ? 10 : 14,
+        wide ? 12 : 8,
+        wide ? 10 : 14,
+        wide ? 16 : 16 + bottomInset,
+      ),
       children: [
-        for (final item in _items)
-          ListTile(
-            leading: Icon(item.icon),
-            title: Text(
-              item.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+        if (!wide)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 14),
+            child: Text(
+              '设置',
+              style: theme.textTheme.headlineLarge?.copyWith(
+                fontSize: 30,
+                fontWeight: FontWeight.w600,
+                height: 1.3,
+              ),
             ),
-            selected: wide && item.section == _section,
-            selectedTileColor: theme.colorScheme.onInverseSurface,
-            trailing: !wide ? const Icon(Icons.chevron_right) : null,
-            onTap: () {
-              AppLog.instance.trace(
-                "lib/pages/settings_page.dart::_SettingsPageState._list.closure#1",
-              );
-              _open(item.section, item.title, wide);
-            },
           ),
+        LiquidGlassCard(
+          borderRadius: BorderRadius.circular(24),
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < _items.length; i++) ...[
+                if (i > 0)
+                  Divider(
+                    height: 1,
+                    indent: 58,
+                    endIndent: 16,
+                    color: colors.onSurface.withValues(alpha: dark ? 0.08 : 0.06),
+                  ),
+                ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  leading: Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(10),
+                      color: (wide && _items[i].section == _section
+                              ? colors.primary
+                              : colors.onSurfaceVariant)
+                          .withValues(alpha: dark ? 0.16 : 0.09),
+                    ),
+                    child: Icon(
+                      _items[i].icon,
+                      size: 19,
+                      color: wide && _items[i].section == _section
+                          ? colors.primary
+                          : colors.onSurfaceVariant,
+                    ),
+                  ),
+                  title: Text(
+                    _items[i].title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: wide && _items[i].section == _section
+                          ? FontWeight.w600
+                          : FontWeight.w500,
+                    ),
+                  ),
+                  selected: wide && _items[i].section == _section,
+                  selectedTileColor: colors.primary.withValues(
+                    alpha: dark ? 0.16 : 0.08,
+                  ),
+                  trailing: !wide
+                      ? Icon(
+                          Icons.chevron_right_rounded,
+                          color: colors.onSurfaceVariant.withValues(alpha: 0.7),
+                        )
+                      : null,
+                  onTap: () {
+                    AppLog.instance.trace(
+                      "lib/pages/settings_page.dart::_SettingsPageState._list.closure#1",
+                    );
+                    _open(_items[i].section, _items[i].title, wide);
+                  },
+                ),
+              ],
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -371,7 +422,6 @@ class _AppearanceSettings extends StatefulWidget {
 }
 
 class _AppearanceSettingsState extends State<_AppearanceSettings> {
-  bool _editingColor = false;
   AppAppearance get appearance {
     AppLog.instance.trace(
       "lib/pages/settings_page.dart::_AppearanceSettingsState.appearance.get",
@@ -386,16 +436,6 @@ class _AppearanceSettingsState extends State<_AppearanceSettings> {
     return widget.runtime;
   }
 
-  static const _colors = [
-    (label: '松绿', color: Color(AppAppearance.defaultSeedColor)),
-    (label: '浅红', color: Color(0xFFE57373)),
-    (label: '青绿', color: Color(0xFF006A67)),
-    (label: '蓝色', color: Color(0xFF295EA6)),
-    (label: '紫色', color: Color(0xFF7054A2)),
-    (label: '橙色', color: Color(0xFF9C4324)),
-    (label: '粉色', color: Color(0xFF994568)),
-  ];
-
   @override
   Widget build(BuildContext context) {
     AppLog.instance.trace(
@@ -403,24 +443,95 @@ class _AppearanceSettingsState extends State<_AppearanceSettings> {
     );
 
     return ListenableBuilder(
-      listenable: appearance,
+      listenable: Listenable.merge([appearance, runtime]),
       builder: (context, _) {
         AppLog.instance.trace(
           "lib/pages/settings_page.dart::_AppearanceSettingsState.build.closure#1",
         );
+        final theme = Theme.of(context);
+        final colors = theme.colorScheme;
+        final currentTrack = runtime.player.current;
+        final activePrimary = appearance.effectiveSeedColor;
+        final activeSecondary = appearance.effectiveSecondaryColor;
+
         return ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            AdaptiveText('外观', style: Theme.of(context).textTheme.titleLarge),
+            AdaptiveText('外观', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
             if (appearance.error != null)
               Text(
                 appearance.error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+                style: TextStyle(color: colors.error),
               ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
+            LiquidGlassCard(
+              borderRadius: BorderRadius.circular(24),
+              padding: const EdgeInsets.all(16),
+              tintColor: activePrimary,
+              child: Row(
+                children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [activePrimary, activeSecondary],
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: activePrimary.withValues(alpha: 0.35),
+                          blurRadius: 16,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.auto_awesome_rounded,
+                      color: Colors.white,
+                      size: 24,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          appearance.dynamicArtworkTheme &&
+                                  currentTrack != null
+                              ? '正在融合当前专辑氛围'
+                              : 'XMAir 默认静默主题',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          appearance.dynamicArtworkTheme &&
+                                  currentTrack != null
+                              ? (currentTrack.album.isNotEmpty
+                                  ? currentTrack.album
+                                  : currentTrack.title)
+                              : '随日夜模式呈现克制玻璃质感',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
             _SettingsCard(
-              title: '主题',
+              title: '显示模式',
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -450,11 +561,11 @@ class _AppearanceSettingsState extends State<_AppearanceSettings> {
                         ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('OLED 纯黑'),
-                    subtitle: const Text('仅深色主题生效，主背景使用纯黑色'),
+                    subtitle: const Text('仅深色模式生效，主背景使用纯黑色'),
                     value: appearance.oledBlack,
                     onChanged: (value) {
                       AppLog.instance.trace(
@@ -468,109 +579,16 @@ class _AppearanceSettingsState extends State<_AppearanceSettings> {
             ),
             const SizedBox(height: 16),
             _SettingsCard(
-              title: '主题色',
-              child: AnimatedSize(
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                alignment: Alignment.topCenter,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final option in _colors)
-                          ChoiceChip(
-                            showCheckmark: false,
-                            label: Text(
-                              option.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            avatar: CircleAvatar(
-                              backgroundColor: option.color,
-                              radius: 8,
-                            ),
-                            selected: appearance.seedColor == option.color,
-                            onSelected: (_) {
-                              AppLog.instance.trace(
-                                "lib/pages/settings_page.dart::_AppearanceSettingsState.build.closure#1.closure#3",
-                              );
-
-                              setState(() {
-                                AppLog.instance.trace(
-                                  "lib/pages/settings_page.dart::_AppearanceSettingsState.build.closure#1.closure#3.closure#1",
-                                );
-                                _editingColor = false;
-                              });
-                              appearance.seedColor = option.color;
-                            },
-                          ),
-                        ChoiceChip(
-                          key: const ValueKey('customThemeColor'),
-                          showCheckmark: false,
-                          avatar: const Icon(Icons.colorize_outlined, size: 18),
-                          label: const Text('自定义'),
-                          selected:
-                              _editingColor ||
-                              !_colors.any((option) {
-                                AppLog.instance.trace(
-                                  "lib/pages/settings_page.dart::_AppearanceSettingsState.build.closure#1.closure#4",
-                                );
-                                return option.color == appearance.seedColor;
-                              }),
-                          onSelected: (_) {
-                            AppLog.instance.trace(
-                              "lib/pages/settings_page.dart::_AppearanceSettingsState.build.closure#1.closure#5",
-                            );
-
-                            setState(() {
-                              AppLog.instance.trace(
-                                "lib/pages/settings_page.dart::_AppearanceSettingsState.build.closure#1.closure#5.closure#1",
-                              );
-                              _editingColor = !_editingColor;
-                            });
-                          },
-                        ),
-                      ],
-                    ),
-                    if (_editingColor)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 20),
-                        child: ThemeColorEditor(
-                          initialColor: appearance.seedColor,
-                          oledBlack: appearance.oledBlack,
-                          onCancel: () {
-                            AppLog.instance.trace(
-                              "lib/pages/settings_page.dart::_AppearanceSettingsState.build.closure#1.closure#6",
-                            );
-                            setState(() {
-                              AppLog.instance.trace(
-                                "lib/pages/settings_page.dart::_AppearanceSettingsState.build.closure#1.closure#6.closure#1",
-                              );
-                              _editingColor = false;
-                            });
-                          },
-                          onApply: (color) {
-                            AppLog.instance.trace(
-                              "lib/pages/settings_page.dart::_AppearanceSettingsState.build.closure#1.closure#7",
-                            );
-
-                            appearance.seedColor = color;
-                            setState(() {
-                              AppLog.instance.trace(
-                                "lib/pages/settings_page.dart::_AppearanceSettingsState.build.closure#1.closure#7.closure#1",
-                              );
-                              _editingColor = false;
-                            });
-                          },
-                        ),
-                      ),
-                  ],
-                ),
+              title: '专辑氛围取色',
+              child: SwitchListTile.adaptive(
+                key: const ValueKey('dynamicArtworkThemeSwitch'),
+                contentPadding: EdgeInsets.zero,
+                title: const Text('跟随当前播放取色'),
+                subtitle: const Text('整体融合当前播放封面色彩并自动适配日夜模式'),
+                value: appearance.dynamicArtworkTheme,
+                onChanged: (value) {
+                  appearance.dynamicArtworkTheme = value;
+                },
               ),
             ),
             const SizedBox(height: 16),
@@ -600,7 +618,12 @@ class _AppearanceSettingsState extends State<_AppearanceSettings> {
                   ),
                   const Text('文字预览 0123456789'),
                   const SizedBox(height: 8),
-                  const Text('在系统字号基础上调整，仍保留系统无障碍文字缩放。'),
+                  Text(
+                    '在系统字号基础上调整，仍保留系统无障碍文字缩放。',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -628,17 +651,21 @@ class _SettingsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     AppLog.instance.trace("lib/pages/settings_page.dart::_SettingsCard.build");
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AdaptiveText(title, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 12),
-            child,
-          ],
-        ),
+    return LiquidGlassCard(
+      borderRadius: BorderRadius.circular(22),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AdaptiveText(
+            title,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 12),
+          child,
+        ],
       ),
     );
   }
@@ -698,15 +725,19 @@ class _AboutSettings extends StatelessWidget {
           children: [
             Row(
               children: [
-                Image.asset(
-                  'assets/branding/xmplus.png',
-                  width: 64,
-                  height: 64,
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Image.asset(
+                    'assets/branding/xmair_icon.png',
+                    width: 56,
+                    height: 56,
+                    fit: BoxFit.cover,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: AdaptiveText(
-                    'XMPlus',
+                    'XMAir',
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
@@ -730,35 +761,19 @@ class _AboutSettings extends StatelessWidget {
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.cloud_download_outlined),
                     title: const Text('更新源'),
-                    subtitle: updates.source == UpdateSource.automatic
-                        ? const Text('优先 GitHub，连接超时切换莘应用')
-                        : null,
-                    trailing: DropdownButton<UpdateSource>(
-                      value: updates.source,
-                      underline: const SizedBox.shrink(),
-                      items: const [
-                        DropdownMenuItem(
-                          value: UpdateSource.automatic,
-                          child: Text('默认'),
-                        ),
-                        DropdownMenuItem(
-                          value: UpdateSource.github,
-                          child: Text('GitHub'),
-                        ),
-                        DropdownMenuItem(
-                          value: UpdateSource.xin,
-                          child: Text('莘应用'),
-                        ),
-                      ],
-                      onChanged: updates.checking
-                          ? null
-                          : (value) {
-                              AppLog.instance.trace(
-                                "lib/pages/settings_page.dart::_AboutSettings.build.closure#1.closure#1",
-                              );
-                              if (value != null) updates.setSource(value);
-                            },
-                    ),
+                    subtitle: const Text('GitHub · JaffryGao/XMAir'),
+                    trailing: const Icon(Icons.open_in_new_rounded),
+                    onTap: () async {
+                      try {
+                        await updates.openReleasePage();
+                      } catch (_) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('无法打开 GitHub 发布页')),
+                          );
+                        }
+                      }
+                    },
                   ),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
@@ -809,7 +824,7 @@ class _AboutSettings extends StatelessWidget {
                     contentPadding: EdgeInsets.zero,
                     title: const Text('官方发布页'),
                     subtitle: const SelectableText(
-                      'https://github.com/teikengstudio/XMPlus/releases/latest',
+                      'https://github.com/JaffryGao/XMAir/releases/latest',
                     ),
                     trailing: IconButton(
                       tooltip: '打开官方发布页',
@@ -820,55 +835,7 @@ class _AboutSettings extends StatelessWidget {
                         );
                         _openContact(
                           context,
-                          'https://github.com/teikengstudio/XMPlus/releases/latest',
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-            _SettingsCard(
-              title: '联系与项目',
-              child: Column(
-                children: [
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.send_outlined),
-                    title: const Text('Telegram'),
-                    subtitle: const SelectableText(
-                      'https://t.me/+csbfHjIyqkoyNDA1',
-                    ),
-                    trailing: IconButton(
-                      tooltip: '打开 Telegram',
-                      icon: const Icon(Icons.open_in_new),
-                      onPressed: () {
-                        AppLog.instance.trace(
-                          "lib/pages/settings_page.dart::_AboutSettings.build.closure#1.closure#4",
-                        );
-
-                        _openContact(context, 'https://t.me/+csbfHjIyqkoyNDA1');
-                      },
-                    ),
-                  ),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.code),
-                    title: const Text('GitHub'),
-                    subtitle: const SelectableText(
-                      'https://github.com/teikengstudio/xmplus',
-                    ),
-                    trailing: IconButton(
-                      tooltip: '打开 GitHub',
-                      icon: const Icon(Icons.open_in_new),
-                      onPressed: () {
-                        AppLog.instance.trace(
-                          "lib/pages/settings_page.dart::_AboutSettings.build.closure#1.closure#5",
-                        );
-                        _openContact(
-                          context,
-                          'https://github.com/teikengstudio/xmplus',
+                          'https://github.com/JaffryGao/XMAir/releases/latest',
                         );
                       },
                     ),
@@ -882,14 +849,16 @@ class _AboutSettings extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('界面与 Windows 窗口改编自 PiliPlus，采用 GNU GPL v3。'),
-                  SizedBox(height: 8),
+                  Text('本应用基于 XMPlus 进行深度魔改，界面与 Windows 窗口部分改编自 PiliPlus（GNU GPL v3）。'),
+                  SizedBox(height: 6),
                   SelectableText('https://github.com/bggRGjQaUbCoE/PiliPlus'),
-                  SizedBox(height: 8),
-                  SelectableText('d9e9626f1a3f89cd9ca85e18f61aaba02634e12a'),
-                  SizedBox(height: 16),
-                  Text('原喜马拉雅组件来自 XIAOYA Nano，采用 AGPL-3.0-or-later。'),
-                  SizedBox(height: 8),
+                  SizedBox(height: 12),
+                  Text('液态玻璃抓帧渲染与动效适配自 FlClash / prism_ui（GNU GPL v3）。'),
+                  SizedBox(height: 6),
+                  SelectableText('https://github.com/chen08209/FlClash'),
+                  SizedBox(height: 12),
+                  Text('底层 ximalaya 协议组件来自 XIAOYA Nano（AGPL-3.0-or-later）。'),
+                  SizedBox(height: 12),
                   Text('本应用使用 HarmonyOS Sans 字体，版权归华为终端有限公司所有。完整字体许可见“查看许可”。'),
                   SizedBox(height: 8),
                   Text(
@@ -907,7 +876,19 @@ class _AboutSettings extends StatelessWidget {
                 );
                 showLicensePage(
                   context: context,
-                  applicationName: 'XMPlus',
+                  applicationName: 'XMAir',
+                  applicationIcon: Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Image.asset(
+                        'assets/branding/xmair_icon.png',
+                        width: 48,
+                        height: 48,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
                   applicationVersion: updates.packageInfo?.version,
                 );
               },
@@ -931,7 +912,7 @@ class _AboutSettings extends StatelessWidget {
                       if (!await launchUrl(
                         Uri.https(
                           'github.com',
-                          '/teikengstudio/XMPlus/tree/$ref/licenses/android',
+                          '/JaffryGao/XMAir/tree/$ref/licenses/android',
                         ),
                         mode: LaunchMode.externalApplication,
                       )) {

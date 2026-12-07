@@ -13,6 +13,8 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'common/theme.dart';
+import 'common/widgets/liquid_glass_surface.dart';
+import 'common/widgets/prism_liquid_glass.dart';
 import 'common/widgets/scroll_behavior.dart';
 import 'common/widgets/app_shutdown_overlay.dart';
 import 'common/widgets/log_upload_prompt_host.dart';
@@ -23,6 +25,7 @@ import 'pages/mini_player_page.dart';
 import 'pages/window_close_preferences.dart';
 import 'services/app_runtime.dart';
 import 'services/app_log.dart';
+import 'services/artwork_palette_service.dart';
 import 'services/desktop_playback_window.dart';
 import 'services/desktop_tray.dart';
 import 'storage/app_storage.dart';
@@ -81,12 +84,15 @@ class _MyAppState extends State<MyApp> with WindowListener {
   Future<void>? _closeWork;
   bool _exitPending = false, _choosingCloseAction = false;
   String? _windowCloseError;
+  String _lastArtworkUrl = '';
+  int _artworkEpoch = 0;
 
   @override
   void initState() {
     AppLog.instance.trace("lib/app.dart::_MyAppState.initState");
 
     super.initState();
+    PlayerPanel.defaultReturnTarget = _playerReturnTarget;
     widget.runtime.confirmDownload = (batch) async {
       AppLog.instance.trace("lib/app.dart::_MyAppState.initState.closure#1");
 
@@ -106,6 +112,31 @@ class _MyAppState extends State<MyApp> with WindowListener {
       widget.runtime.addListener(_updateTray);
       _updateTray();
     }
+    widget.runtime.addListener(_syncArtworkPalette);
+    _syncArtworkPalette();
+  }
+
+  void _syncArtworkPalette() {
+    final coverUrl =
+        widget.runtime.player.current?.coverUrl?.toString().trim() ?? '';
+    if (coverUrl == _lastArtworkUrl) return;
+    _lastArtworkUrl = coverUrl;
+    final epoch = ++_artworkEpoch;
+    if (coverUrl.isEmpty) {
+      _appearance.updateArtworkPalette(null);
+      return;
+    }
+    final cached = ArtworkPaletteService.instance.cached(coverUrl);
+    if (cached != null) {
+      _appearance.updateArtworkPalette(cached);
+      return;
+    }
+    unawaited(
+      ArtworkPaletteService.instance.extract(coverUrl).then((palette) {
+        if (!mounted || epoch != _artworkEpoch) return;
+        _appearance.updateArtworkPalette(palette);
+      }),
+    );
   }
 
   void _updateTray() {
@@ -622,6 +653,7 @@ class _MyAppState extends State<MyApp> with WindowListener {
       widget.runtime.removeListener(_updateTray);
       _tray.dispose();
     }
+    widget.runtime.removeListener(_syncArtworkPalette);
     _appearance.dispose();
     _playerRoutes.dispose();
     _promptRoutes.dispose();
@@ -631,6 +663,12 @@ class _MyAppState extends State<MyApp> with WindowListener {
   Widget _buildPlayerLayout(BuildContext context, Widget navigator) {
     AppLog.instance.trace('lib/app.dart::_MyAppState._buildPlayerLayout');
     final android = Theme.of(context).platform == TargetPlatform.android;
+    if (android) {
+      return CustomMultiChildLayout(
+        delegate: _PlayerLayoutDelegate(expanded: false, includePlayer: false),
+        children: [LayoutId(id: 'navigator', child: navigator)],
+      );
+    }
     final route = android ? _playerRoutes.playerTransition : null;
     final blocked = _playerRoutes.current is PopupRoute || route != null;
     final player = SafeArea(
@@ -711,19 +749,19 @@ class _MyAppState extends State<MyApp> with WindowListener {
       builder: (context, _) {
         AppLog.instance.trace("lib/app.dart::_MyAppState.build.closure#1");
         return GetMaterialApp(
-          title: 'XMPlus',
+          title: 'XMAir',
           navigatorKey: _navigator,
           scaffoldMessengerKey: _messenger,
           navigatorObservers: [_playerRoutes, _promptRoutes, _sentryRoutes],
           initialRoute: '/',
           debugShowCheckedModeBanner: false,
           theme: getThemeData(
-            seedColor: _appearance.seedColor,
+            seedColor: _appearance.effectiveSeedColor,
             brightness: Brightness.light,
             oledBlack: _appearance.oledBlack,
           ),
           darkTheme: getThemeData(
-            seedColor: _appearance.seedColor,
+            seedColor: _appearance.effectiveSeedColor,
             brightness: Brightness.dark,
             oledBlack: _appearance.oledBlack,
           ),
@@ -737,54 +775,66 @@ class _MyAppState extends State<MyApp> with WindowListener {
             AppLog.instance.trace(
               "lib/app.dart::_MyAppState.build.closure#1.closure#1",
             );
-            return MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                textScaler: AppTextScaler(
-                  MediaQuery.textScalerOf(context),
-                  _appearance.textScale,
+            return XMAirAmbientScope(
+              primary: _appearance.effectiveSeedColor,
+              secondary: _appearance.effectiveSecondaryColor,
+              ambient: _appearance.effectiveAmbientColor,
+              child: LiquidGlassScope(
+                enabled: true,
+                quality: LiquidGlassQuality.ultra,
+                child: LiquidGlassHost(
+                  enabled: true,
+                  child: MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: AppTextScaler(
+                    MediaQuery.textScalerOf(context),
+                    _appearance.textScale,
+                  ),
                 ),
-              ),
-              child: ColoredBox(
-                color: Theme.of(context).colorScheme.surface,
-                child: AppShutdownOverlay(
-                  runtime: widget.runtime,
-                  windowError: _windowCloseError,
-                  onRetry: () {
-                    AppLog.instance.trace(
-                      "lib/app.dart::_MyAppState.build.closure#1.closure#1.closure#1",
-                    );
-                    unawaited(onCloseRequested(explicitExit: true));
-                  },
-                  child: Overlay.wrap(
-                    child: ListenableBuilder(
-                      listenable: Listenable.merge([
-                        _playerRoutes,
-                        _promptRoutes,
-                        widget.runtime,
-                      ]),
-                      child: child,
-                      builder: (context, child) {
-                        AppLog.instance.trace(
-                          "lib/app.dart::_MyAppState.build.closure#1.closure#1.closure#2",
-                        );
-                        return LogUploadPromptHost(
-                          navigatorKey: _navigator,
-                          canShow: () {
-                            AppLog.instance.trace(
-                              "lib/app.dart::_MyAppState.build.closure#1.closure#1.closure#2.closure#1",
-                            );
-                            return !_promptRoutes.hasPopup &&
-                                !widget.runtime.closing &&
-                                !widget.runtime.restoringBackup &&
-                                !widget.runtime.restoreNeedsReload &&
-                                _closeWork == null &&
-                                !_exitPending &&
-                                _closeDialog == null;
-                          },
-                          child: _buildPlayerLayout(context, child!),
-                        );
-                      },
+                child: ColoredBox(
+                  color: Theme.of(context).colorScheme.surface,
+                  child: AppShutdownOverlay(
+                    runtime: widget.runtime,
+                    windowError: _windowCloseError,
+                    onRetry: () {
+                      AppLog.instance.trace(
+                        "lib/app.dart::_MyAppState.build.closure#1.closure#1.closure#1",
+                      );
+                      unawaited(onCloseRequested(explicitExit: true));
+                    },
+                    child: Overlay.wrap(
+                      child: ListenableBuilder(
+                        listenable: Listenable.merge([
+                          _playerRoutes,
+                          _promptRoutes,
+                          widget.runtime,
+                        ]),
+                        child: child,
+                        builder: (context, child) {
+                          AppLog.instance.trace(
+                            "lib/app.dart::_MyAppState.build.closure#1.closure#1.closure#2",
+                          );
+                          return LogUploadPromptHost(
+                            navigatorKey: _navigator,
+                            canShow: () {
+                              AppLog.instance.trace(
+                                "lib/app.dart::_MyAppState.build.closure#1.closure#1.closure#2.closure#1",
+                              );
+                              return !_promptRoutes.hasPopup &&
+                                  !widget.runtime.closing &&
+                                  !widget.runtime.restoringBackup &&
+                                  !widget.runtime.restoreNeedsReload &&
+                                  _closeWork == null &&
+                                  !_exitPending &&
+                                  _closeDialog == null;
+                            },
+                            child: _buildPlayerLayout(context, child!),
+                          );
+                        },
+                      ),
                     ),
+                  ),
+                ),
                   ),
                 ),
               ),
@@ -802,6 +852,20 @@ class _MyAppState extends State<MyApp> with WindowListener {
             child: ShellPage(
               appearance: _appearance,
               runtime: widget.runtime,
+              miniPlayerKey: Platform.isAndroid ? _playerReturnTarget : null,
+              onExpandPlayer: Platform.isAndroid
+                  ? () {
+                      AppLog.instance.trace(
+                        'lib/app.dart::_MyAppState.build.closure#1.expandDockPlayer',
+                      );
+                      _navigator.currentState?.push(
+                        PlayerPanelRoute(
+                          runtime: widget.runtime,
+                          returnTarget: _playerReturnTarget,
+                        ),
+                      );
+                    }
+                  : null,
               onMiniPlayer: Platform.isWindows
                   ? () {
                       AppLog.instance.trace(
@@ -829,17 +893,18 @@ class _MyAppState extends State<MyApp> with WindowListener {
 // Lay out the real bar first so the route can measure its current bounds even
 // during rotation/font changes. The navigator stays full-size until pop ends.
 class _PlayerLayoutDelegate extends MultiChildLayoutDelegate {
-  _PlayerLayoutDelegate({required this.expanded}) {
+  _PlayerLayoutDelegate({required this.expanded, this.includePlayer = true}) {
     AppLog.instance.trace('lib/app.dart::_PlayerLayoutDelegate.new');
   }
 
   final bool expanded;
+  final bool includePlayer;
 
   @override
   void performLayout(Size size) {
     AppLog.instance.trace('lib/app.dart::_PlayerLayoutDelegate.performLayout');
     var barHeight = 0.0;
-    if (hasChild('player')) {
+    if (includePlayer && hasChild('player')) {
       barHeight = layoutChild(
         'player',
         BoxConstraints(
@@ -853,7 +918,10 @@ class _PlayerLayoutDelegate extends MultiChildLayoutDelegate {
     layoutChild(
       'navigator',
       BoxConstraints.tight(
-        Size(size.width, expanded ? size.height : size.height - barHeight),
+        Size(
+          size.width,
+          expanded || !includePlayer ? size.height : size.height - barHeight,
+        ),
       ),
     );
     positionChild('navigator', Offset.zero);
@@ -862,7 +930,8 @@ class _PlayerLayoutDelegate extends MultiChildLayoutDelegate {
   @override
   bool shouldRelayout(_PlayerLayoutDelegate oldDelegate) {
     AppLog.instance.trace('lib/app.dart::_PlayerLayoutDelegate.shouldRelayout');
-    return expanded != oldDelegate.expanded;
+    return expanded != oldDelegate.expanded ||
+        includePlayer != oldDelegate.includePlayer;
   }
 }
 

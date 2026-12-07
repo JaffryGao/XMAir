@@ -66,7 +66,6 @@ jobs:
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
       SENTRY_UPLOAD_SYMBOLS: 'true'
       SENTRY_ENVIRONMENT: production
-      XIN_CLIENT_SECRET: ${{ secrets.XIN_CLIENT_SECRET }}
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -85,7 +84,7 @@ jobs:
       - name: Require release configuration
         run: |
           set -euo pipefail
-          for name in SENTRY_DSN SENTRY_ORG SENTRY_PROJECT SENTRY_AUTH_TOKEN XIN_CLIENT_SECRET; do
+          for name in SENTRY_DSN SENTRY_ORG SENTRY_PROJECT SENTRY_AUTH_TOKEN; do
             if [[ -z "${!name}" ]]; then
               echo "::error::Required release configuration $name is missing."
               exit 1
@@ -150,7 +149,6 @@ jobs:
           flutter build apk --release --split-per-abi --no-pub
           --dart-define=SENTRY_DSN="$SENTRY_DSN"
           --dart-define=SENTRY_ENVIRONMENT="$SENTRY_ENVIRONMENT"
-          --dart-define=XIN_CLIENT_SECRET="$XIN_CLIENT_SECRET"
       - name: Upload Android debug symbols
         env:
           SENTRY_RELEASE: ${{ steps.version.outputs.release }}
@@ -180,13 +178,13 @@ jobs:
             package=$("$tools/aapt" dump badging "$apk" | grep '^package:')
             [[ "$package" == *"name='teikengstudio.xmplus'"* ]] || { echo '::error::Unexpected applicationId'; exit 1; }
             [[ "$package" == *"versionName='$APP_VERSION'"* ]] || { echo '::error::Unexpected APK version'; exit 1; }
-            cp "$apk" "release/XMPlus-$APP_VERSION-android-$abi.apk"
+            cp "$apk" "release/XMAir-$APP_VERSION-android-$abi.apk"
           done
           (cd release && sha256sum ./*.apk > SHA256SUMS)
       - name: Upload verified release APKs
         uses: actions/upload-artifact@v6
         with:
-          name: XMPlus-${{ steps.version.outputs.version }}-android
+          name: XMAir-${{ steps.version.outputs.version }}-android
           path: release/*
           if-no-files-found: error
           retention-days: 14
@@ -205,7 +203,6 @@ jobs:
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
       SENTRY_UPLOAD_SYMBOLS: 'true'
       SENTRY_ENVIRONMENT: production
-      XIN_CLIENT_SECRET: ${{ secrets.XIN_CLIENT_SECRET }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -218,7 +215,7 @@ jobs:
       - name: Require release configuration
         shell: pwsh
         run: |
-          foreach ($name in @('SENTRY_DSN', 'SENTRY_ORG', 'SENTRY_PROJECT', 'SENTRY_AUTH_TOKEN', 'XIN_CLIENT_SECRET')) {
+          foreach ($name in @('SENTRY_DSN', 'SENTRY_ORG', 'SENTRY_PROJECT', 'SENTRY_AUTH_TOKEN')) {
             if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($name, 'Process'))) {
               throw "Required release configuration $name is missing."
             }
@@ -256,16 +253,16 @@ jobs:
         shell: pwsh
         run: |
           ./tool/build_windows.ps1 -RuntimeOnly
-          $files = @(Get-ChildItem dist/XMPlus-*-windows-x64*.zip, dist/XMPlus-*-windows-x64-setup.exe -File | Sort-Object Name)
+          $files = @(Get-ChildItem dist/XMAir-*-windows-x64*.zip, dist/XMAir-*-windows-x64-setup.exe -File | Sort-Object Name)
           if ($files.Count -ne 3) { throw 'Expected two portable ZIPs and one installer.' }
           $files | ForEach-Object { "{0}  ./{1}" -f (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name } | Set-Content dist/SHA256SUMS-WINDOWS -Encoding ascii
       - name: Upload Windows release files
         uses: actions/upload-artifact@v6
         with:
-          name: XMPlus-windows
+          name: XMAir-windows
           path: |
-            dist/XMPlus-*-windows-x64*.zip
-            dist/XMPlus-*-windows-x64-setup.exe
+            dist/XMAir-*-windows-x64*.zip
+            dist/XMAir-*-windows-x64-setup.exe
             dist/SHA256SUMS-WINDOWS
           if-no-files-found: error
           compression-level: 0
@@ -283,11 +280,11 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
-          name: XMPlus-${{ needs.signed.outputs.version }}-android
+          name: XMAir-${{ needs.signed.outputs.version }}-android
           path: release
       - uses: actions/download-artifact@v7
         with:
-          name: XMPlus-windows
+          name: XMAir-windows
           path: release
       - name: Publish Android and Windows release files
         env:

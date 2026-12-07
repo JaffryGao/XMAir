@@ -44,7 +44,7 @@ Future<void> main(List<String> arguments) async {
       AppLog.instance.trace("lib/main.dart::main.closure#1.closure#1");
 
       for (final entry in const {
-        'XMPlus': 'LICENSE',
+        'XMAir（基于 XMPlus）': 'LICENSE',
         'XMPlus — 版权与来源': 'NOTICE',
         'PiliPlus': 'windows/LICENSE.PiliPlus',
         'Android 原生音频组件': 'licenses/android/THIRD-PARTY-NOTICES.txt',

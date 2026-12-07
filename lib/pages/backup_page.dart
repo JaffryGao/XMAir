@@ -200,7 +200,7 @@ class _BackupPageState extends State<BackupPage> {
       if (!_operationActive) return;
       final date = DateTime.now().toIso8601String().substring(0, 10);
       final saved = await FilePicker.saveFile(
-        fileName: 'XMPlus-$date${includeAccount ? '-含账号' : ''}.zip',
+        fileName: 'XMAir-$date${includeAccount ? '-含账号' : ''}.zip',
         bytes: Uint8List.fromList(bytes),
         mimeType: 'application/zip',
         dialogTitle: '保存备份',
@@ -225,7 +225,7 @@ class _BackupPageState extends State<BackupPage> {
       );
 
       final file = await FilePicker.pickFile(
-        dialogTitle: '选择 XMPlus 备份',
+        dialogTitle: '选择 XMAir 或 XMPlus 备份',
         type: FileType.custom,
         allowedExtensions: ['zip'],
       );

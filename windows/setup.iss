@@ -10,13 +10,13 @@
 
 [Setup]
 AppId={{684378F5-16A1-4C9A-BA9F-71D6709188B0}
-AppName=XMPlus
+AppName=XMAir
 AppVersion={#AppVersion}
-AppPublisher=XMPlus contributors
-AppPublisherURL=https://github.com/teikengstudio/XMPlus
-AppSupportURL=https://github.com/teikengstudio/XMPlus/issues
+AppPublisher=XMAir
+AppPublisherURL=https://github.com/JaffryGao/XMAir
+AppSupportURL=https://github.com/JaffryGao/XMAir/issues
 DefaultDirName={localappdata}\Programs\XMPlus
-DefaultGroupName=XMPlus
+DefaultGroupName=XMAir
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=commandline
@@ -24,7 +24,7 @@ UsePreviousAppDir=yes
 Uninstallable=not IsPortableUpdate
 UninstallDisplayIcon={app}\XMPlus.exe
 OutputDir={#PackageOutputDirectory}
-OutputBaseFilename=XMPlus-{#AppVersion}-windows-x64-setup
+OutputBaseFilename=XMAir-{#AppVersion}-windows-x64-setup
 SetupIconFile=runner\resources\app_icon.ico
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -49,19 +49,19 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "{#RuntimeDirectory}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\XMPlus"; Filename: "{app}\XMPlus.exe"; WorkingDir: "{app}"; Check: not IsPortableUpdate
-Name: "{autodesktop}\XMPlus"; Filename: "{app}\XMPlus.exe"; WorkingDir: "{app}"; Tasks: desktopicon; Check: not IsPortableUpdate
+Name: "{group}\XMAir"; Filename: "{app}\XMPlus.exe"; WorkingDir: "{app}"; Check: not IsPortableUpdate
+Name: "{autodesktop}\XMAir"; Filename: "{app}\XMPlus.exe"; WorkingDir: "{app}"; Tasks: desktopicon; Check: not IsPortableUpdate
 
 [Run]
-Filename: "{app}\XMPlus.exe"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,XMPlus}"; Flags: nowait postinstall skipifsilent runasoriginaluser; Check: not IsAppUpdate
+Filename: "{app}\XMPlus.exe"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,XMAir}"; Flags: nowait postinstall skipifsilent runasoriginaluser; Check: not IsAppUpdate
 Filename: "{app}\XMPlus.exe"; WorkingDir: "{app}"; Flags: nowait runasoriginaluser; Check: IsAppUpdate
 
 [CustomMessages]
-english.UpdateWindowMissing=Cannot find the XMPlus window. Close XMPlus and run the installer again.
-chinesesimplified.UpdateWindowMissing=未找到 XMPlus 窗口，请退出应用后重新安装。
-english.UpdateWaitFailed=XMPlus did not exit. Close XMPlus and retry the update.
-chinesesimplified.UpdateWaitFailed=XMPlus 尚未退出，请退出应用后重试。
-english.UpdateDirectoryMismatch=The update destination does not match the running XMPlus application.
+english.UpdateWindowMissing=Cannot find the XMAir window. Close XMAir and run the installer again.
+chinesesimplified.UpdateWindowMissing=未找到 XMAir 窗口，请退出应用后重新安装。
+english.UpdateWaitFailed=XMAir did not exit. Close XMAir and retry the update.
+chinesesimplified.UpdateWaitFailed=XMAir 尚未退出，请退出应用后重试。
+english.UpdateDirectoryMismatch=The update destination does not match the running XMAir application.
 chinesesimplified.UpdateDirectoryMismatch=更新目录与当前应用不一致，请重新下载更新。
 
 english.UpdateDirectoryUnavailable=Cannot write to the application directory. Close setup and choose a writable location.

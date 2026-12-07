@@ -52,7 +52,7 @@ bool MatchesInstallation(HKEY root, const std::filesystem::path& directory) {
 }
 
 bool IsInstallerName(const std::wstring& name) {
-  constexpr wchar_t prefix[] = L"XMPlus-";
+  constexpr wchar_t prefix[] = L"XMAir-";
   constexpr wchar_t suffix[] = L"-windows-x64-setup.exe";
   constexpr size_t start = std::size(prefix) - 1;
   constexpr size_t tail = std::size(suffix) - 1;

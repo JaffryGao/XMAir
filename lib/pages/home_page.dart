@@ -2,12 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../common/widgets/app_scrollbar.dart';
 import '../api/xmly_experience.dart';
 import '../api/xmly_client.dart';
 import '../common/widgets/adaptive_text.dart';
 import '../common/widgets/app_header.dart';
-import '../common/widgets/app_tab_button.dart';
 import '../common/widgets/content_cross_fade.dart';
 import '../common/widgets/logged_network_image.dart';
 import '../models/xmly_models.dart';
@@ -463,65 +461,111 @@ class _HomePageState extends State<HomePage> {
     AppLog.instance.trace("lib/pages/home_page.dart::_HomePageState.build");
 
     final tabsCurrent = _tabsPageId == _pageId;
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-          child: _discoveryHeader(),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: AppTabStrip(
+    return NestedScrollView(
+      headerSliverBuilder: (context, innerBoxIsScrolled) => [
+        SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final (index, label) in const ['推荐', '分类', '排行'].indexed)
-                AppTabButton(
-                  label: label,
-                  selected: _section == index,
-                  onPressed: () {
-                    AppLog.instance.trace(
-                      'lib/pages/home_page.dart::_HomePageState.build.closure#1',
-                    );
-                    setState(() {
-                      AppLog.instance.trace(
-                        'lib/pages/home_page.dart::_HomePageState.build.closure#1.closure#1',
-                      );
-                      _section = index;
-                      _visitedSections.add(index);
-                    });
-                  },
-                ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              for (final index in _visitedSections)
-                Offstage(
-                  key: ValueKey(index),
-                  offstage: _section != index,
-                  child: TickerMode(
-                    enabled: _section == index,
-                    child: switch (index) {
-                      1 => DiscoveryCategoriesView(
-                        runtime: widget.runtime,
-                        onDownload: widget.onDownload,
-                        onPlayAlbum: widget.onPlayAlbum,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 6, 14, 2),
+                child: _discoveryHeader(),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 2, 16, 2),
+                child: Row(
+                  children: [
+                    for (final (index, label)
+                        in const ['推荐', '分类', '排行'].indexed) ...[
+                      if (index > 0) const SizedBox(width: 20),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () {
+                          AppLog.instance.trace(
+                            'lib/pages/home_page.dart::_HomePageState.build.closure#1',
+                          );
+                          setState(() {
+                            AppLog.instance.trace(
+                              'lib/pages/home_page.dart::_HomePageState.build.closure#1.closure#1',
+                            );
+                            _section = index;
+                            _visitedSections.add(index);
+                          });
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 4,
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                label,
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(
+                                      fontSize: 15,
+                                      fontWeight: _section == index
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                      color: _section == index
+                                          ? Theme.of(
+                                              context,
+                                            ).colorScheme.onSurface
+                                          : Theme.of(
+                                              context,
+                                            ).colorScheme.onSurfaceVariant,
+                                    ),
+                              ),
+                              const SizedBox(height: 3),
+                              AnimatedContainer(
+                                duration: _motionDuration,
+                                curve: Curves.easeOutCubic,
+                                width: _section == index ? 16 : 0,
+                                height: 2.5,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(999),
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                      2 => DiscoveryRankingView(
-                        runtime: widget.runtime,
-                        onDownload: widget.onDownload,
-                        onPlayAlbum: widget.onPlayAlbum,
-                      ),
-                      _ => _recommendations(tabsCurrent),
-                    },
-                  ),
+                    ],
+                  ],
                 ),
+              ),
             ],
           ),
         ),
       ],
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          for (final index in _visitedSections)
+            Offstage(
+              key: ValueKey(index),
+              offstage: _section != index,
+              child: TickerMode(
+                enabled: _section == index,
+                child: switch (index) {
+                  1 => DiscoveryCategoriesView(
+                    runtime: widget.runtime,
+                    onDownload: widget.onDownload,
+                    onPlayAlbum: widget.onPlayAlbum,
+                  ),
+                  2 => DiscoveryRankingView(
+                    runtime: widget.runtime,
+                    onDownload: widget.onDownload,
+                    onPlayAlbum: widget.onPlayAlbum,
+                  ),
+                  _ => _recommendations(tabsCurrent),
+                },
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -547,13 +591,13 @@ class _HomePageState extends State<HomePage> {
               child: SingleChildScrollView(
                 primary: false,
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(horizontal, 12, horizontal, 0),
+                  padding: EdgeInsets.fromLTRB(horizontal, 4, horizontal, 0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (_channels.isNotEmpty)
                         Padding(
-                          padding: const EdgeInsets.only(top: 16, bottom: 4),
+                          padding: const EdgeInsets.only(top: 4, bottom: 4),
                           child: ScrollConfiguration(
                             behavior: ScrollConfiguration.of(context)
                                 .copyWith(scrollbars: false),
@@ -564,12 +608,12 @@ class _HomePageState extends State<HomePage> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  for (final channel in _channels)
-                                    AppTabButton(
+                                  for (final (i, channel) in _channels.indexed) ...[
+                                    if (i > 0) const SizedBox(width: 16),
+                                    InkWell(
                                       key: ValueKey(channel.pageId),
-                                      label: channel.title,
-                                      selected: channel.pageId == _pageId,
-                                      onPressed: () {
+                                      borderRadius: BorderRadius.circular(8),
+                                      onTap: () {
                                         AppLog.instance.trace(
                                           "lib/pages/home_page.dart::_HomePageState._recommendations.closure#1.closure#1",
                                         );
@@ -577,7 +621,58 @@ class _HomePageState extends State<HomePage> {
                                           _loadHome(channel.pageId);
                                         }
                                       },
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 2,
+                                          vertical: 4,
+                                        ),
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              channel.title,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodyMedium
+                                                  ?.copyWith(
+                                                    fontSize: 13.5,
+                                                    fontWeight:
+                                                        channel.pageId ==
+                                                            _pageId
+                                                        ? FontWeight.w700
+                                                        : FontWeight.w500,
+                                                    color:
+                                                        channel.pageId ==
+                                                            _pageId
+                                                        ? Theme.of(
+                                                            context,
+                                                          ).colorScheme.primary
+                                                        : Theme.of(context)
+                                                              .colorScheme
+                                                              .onSurfaceVariant,
+                                                  ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            AnimatedContainer(
+                                              duration: _motionDuration,
+                                              curve: Curves.easeOutCubic,
+                                              width: channel.pageId == _pageId
+                                                  ? 12
+                                                  : 0,
+                                              height: 2,
+                                              decoration: BoxDecoration(
+                                                borderRadius:
+                                                    BorderRadius.circular(999),
+                                                color: Theme.of(
+                                                  context,
+                                                ).colorScheme.primary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
                                     ),
+                                  ],
                                 ],
                               ),
                             ),
@@ -597,8 +692,9 @@ class _HomePageState extends State<HomePage> {
                                     excluding: !tabsCurrent,
                                     child: Padding(
                                       key: ValueKey(_tabsPageId),
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 4,
+                                      padding: const EdgeInsets.only(
+                                        top: 2,
+                                        bottom: 4,
                                       ),
                                       child: ScrollConfiguration(
                                         behavior: ScrollConfiguration.of(
@@ -614,11 +710,11 @@ class _HomePageState extends State<HomePage> {
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
                                               for (final tab in _tabs)
-                                                AppTabButton(
+                                                InkWell(
                                                   key: ValueKey(tab.tabId),
-                                                  label: tab.title,
-                                                  selected: tab.tabId == _tabId,
-                                                  onPressed: () {
+                                                  borderRadius:
+                                                      BorderRadius.circular(10),
+                                                  onTap: () {
                                                     AppLog.instance.trace(
                                                       "lib/pages/home_page.dart::_HomePageState._recommendations.closure#1.closure#2",
                                                     );
@@ -630,6 +726,38 @@ class _HomePageState extends State<HomePage> {
                                                       );
                                                     }
                                                   },
+                                                  child: Padding(
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 10,
+                                                          vertical: 6,
+                                                        ),
+                                                    child: Text(
+                                                      tab.title,
+                                                      style: Theme.of(context)
+                                                          .textTheme
+                                                          .labelLarge
+                                                          ?.copyWith(
+                                                            fontSize: 13,
+                                                            fontWeight:
+                                                                tab.tabId ==
+                                                                    _tabId
+                                                                ? FontWeight
+                                                                      .w600
+                                                                : FontWeight
+                                                                      .w400,
+                                                            color:
+                                                                tab.tabId ==
+                                                                    _tabId
+                                                                ? Theme.of(
+                                                                    context,
+                                                                  ).colorScheme.primary
+                                                                : Theme.of(
+                                                                    context,
+                                                                  ).colorScheme.onSurfaceVariant,
+                                                          ),
+                                                    ),
+                                                  ),
                                                 ),
                                             ],
                                           ),
@@ -725,10 +853,10 @@ class _HomePageState extends State<HomePage> {
         final colors = theme.colorScheme;
         final title = Text(
           '发现好声音',
-          style: theme.textTheme.headlineLarge?.copyWith(
-            fontSize: 30,
-            fontWeight: FontWeight.w600,
-            letterSpacing: .5,
+          style: theme.textTheme.headlineMedium?.copyWith(
+            fontSize: 24,
+            fontWeight: FontWeight.w700,
+            letterSpacing: .3,
           ),
         );
         final search = Row(
@@ -740,12 +868,13 @@ class _HomePageState extends State<HomePage> {
                   alignment: Alignment.centerLeft,
                   backgroundColor: colors.surfaceContainerHigh,
                   foregroundColor: colors.onSurfaceVariant,
+                  minimumSize: const Size(0, 40),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 14,
+                    horizontal: 14,
+                    vertical: 8,
                   ),
                 ),
-                icon: const Icon(Icons.search, size: 20),
+                icon: const Icon(Icons.search, size: 18),
                 label: const AdaptiveText('搜索专辑、声音、主播'),
               ),
             ),
@@ -773,7 +902,7 @@ class _HomePageState extends State<HomePage> {
             720 * MediaQuery.textScalerOf(context).scale(14) / 14) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [title, const SizedBox(height: 16), search],
+            children: [title, const SizedBox(height: 8), search],
           );
         }
         return Row(
@@ -850,18 +979,16 @@ class _HomeFeedState extends State<_HomeFeed> {
         const <HomeSection>[];
     return RefreshIndicator(
       onRefresh: widget.onRefresh,
-      child: AppScrollbar(
-        controller: _scroll,
-        child: CustomScrollView(
-          controller: _scroll,
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
+      child: CustomScrollView(
+        primary: true,
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
             SliverPadding(
               padding: EdgeInsets.fromLTRB(
                 widget.horizontal,
                 0,
                 widget.horizontal,
-                16,
+                16 + MediaQuery.paddingOf(context).bottom,
               ),
               sliver: SliverMainAxisGroup(
                 slivers: [
@@ -927,7 +1054,6 @@ class _HomeFeedState extends State<_HomeFeed> {
             ),
           ],
         ),
-      ),
     );
   }
 }

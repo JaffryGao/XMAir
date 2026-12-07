@@ -684,12 +684,20 @@ class _PlaybackSettingsPageState extends State<PlaybackSettingsPage> {
     AppLog.instance.trace(
       "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState._section",
     );
-    return widget.quick && expandable
+    return expandable
         ? Padding(
-            padding: const EdgeInsets.only(bottom: 20),
+            padding: const EdgeInsets.only(bottom: 16),
             child: Card(
               margin: EdgeInsets.zero,
-              child: ExpansionTile(title: Text(title), children: children),
+              child: ExpansionTile(
+                title: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                children: children,
+              ),
             ),
           )
         : _sectionBody(title, children);
@@ -808,23 +816,33 @@ class _PlaybackSettingsPageState extends State<PlaybackSettingsPage> {
                   },
           ),
           if (key == 'speed')
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
+            Row(
               children: [
                 for (final speed in [0.75, 1.0, 1.25, 1.5, 2.0])
-                  ChoiceChip(
-                    showCheckmark: false,
-                    label: Text('${speed}×'),
-                    selected: current == speed,
-                    onSelected: _busy
-                        ? null
-                        : (_) {
-                            AppLog.instance.trace(
-                              "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState._slider.closure#3",
-                            );
-                            _save(key, speed);
-                          },
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: ChoiceChip(
+                        showCheckmark: false,
+                        padding: EdgeInsets.zero,
+                        labelPadding: EdgeInsets.zero,
+                        label: Center(
+                          child: Text(
+                            '${speed}×',
+                            style: const TextStyle(fontSize: 12.5),
+                          ),
+                        ),
+                        selected: current == speed,
+                        onSelected: _busy
+                            ? null
+                            : (_) {
+                                AppLog.instance.trace(
+                                  "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState._slider.closure#3",
+                                );
+                                _save(key, speed);
+                              },
+                      ),
+                    ),
                   ),
               ],
             ),
@@ -897,7 +915,7 @@ class _PlaybackSettingsPageState extends State<PlaybackSettingsPage> {
                   keyboardType: TextInputType.number,
                   textInputAction: TextInputAction.done,
                   decoration: InputDecoration(
-                    labelText: title,
+                    hintText: '$min–$max',
                     suffixText: '秒',
                     suffixIcon: IconButton(
                       key: ValueKey('saveSeconds:$key'),
@@ -1244,15 +1262,14 @@ class _PlaybackSettingsPageState extends State<PlaybackSettingsPage> {
                   MediaQuery.sizeOf(context).width < 320 ? 8 : 16,
                 ),
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 20),
-                    child: Text(
-                      widget.albumId == null
-                          ? '对所有专辑生效；专辑可单独设置。'
-                          : '${widget.albumTitle?.isNotEmpty == true ? widget.albumTitle : '当前专辑'} · 未单独设置的项目继承全局',
-                      style: Theme.of(context).textTheme.bodyMedium,
+                  if (widget.albumId != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+                      child: Text(
+                        '${widget.albumTitle?.isNotEmpty == true ? widget.albumTitle : '当前专辑'} · 未单独设置的项目继承全局',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
                     ),
-                  ),
                   if (_busy) const LinearProgressIndicator(),
                   if (_error != null)
                     Padding(
@@ -1281,19 +1298,7 @@ class _PlaybackSettingsPageState extends State<PlaybackSettingsPage> {
                           ],
                         ),
                       ),
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 16),
-                        child: Text(
-                          '所有专辑共用，专辑音量可单独调整。',
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                              ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 8),
                       _slider('speed', '播放倍速', resolved.speed, 0.5, 3, 25, (
                         value,
                       ) {
@@ -1460,83 +1465,85 @@ class _PlaybackSettingsPageState extends State<PlaybackSettingsPage> {
                         onTap: _busy ? null : widget.onOpenFullSettings,
                       )
                     else if (widget.albumId == null) ...[
-                      _section('历史恢复', [
-                        _toggle(
-                          'disableLocalResume',
-                          '禁用本地恢复',
-                          resolved.disableLocalResume,
-                        ),
-                        _toggle(
-                          'disableCloudResume',
-                          '禁用云端恢复',
-                          resolved.disableCloudResume,
-                        ),
-                      ]),
-                      _section('历史同步', [
-                        SwitchListTile(
-                          key: const ValueKey('syncHistory'),
-                          title: const Text('上传云端收听进度'),
-                          subtitle: const Text('仅控制上传，不影响云端恢复'),
-                          value: _global['syncHistory'] == true,
-                          onChanged: _busy ? null : _sync,
-                        ),
-                        ListTile(
-                          title: const Text('重试进度上传'),
-                          subtitle: _historyResult == null
-                              ? null
-                              : Text(_historyResult!),
-                          trailing: const Icon(Icons.sync),
-                          onTap: _busy ? null : _retryHistory,
-                        ),
-                      ]),
-                      _section('下载与定时', [
-                        SwitchListTile(
-                          title: const Text('暂停播放时也暂停当前下载'),
-                          value: download['pauseDownloadWithPlayback'] == true,
-                          onChanged: _busy
-                              ? null
-                              : (value) {
-                                  AppLog.instance.trace(
-                                    "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState.build.closure#1.closure#4",
-                                  );
-                                  _downloadOption(
-                                    'pauseDownloadWithPlayback',
-                                    value,
-                                  );
-                                },
-                        ),
-                        SwitchListTile(
-                          title: const Text('定时结束后继续下载'),
-                          value: download['continueDownloadAfterSleep'] == true,
-                          onChanged: _busy
-                              ? null
-                              : (value) {
-                                  AppLog.instance.trace(
-                                    "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState.build.closure#1.closure#5",
-                                  );
-                                  _downloadOption(
-                                    'continueDownloadAfterSleep',
-                                    value,
-                                  );
-                                },
-                        ),
-                        ListTile(
-                          title: const Text('定时关闭偏好'),
-                          trailing: const Icon(Icons.timer_outlined),
-                          onTap: _busy
-                              ? null
-                              : () {
-                                  AppLog.instance.trace(
-                                    "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState.build.closure#1.closure#6",
-                                  );
-                                  showSleepTimerDialog(
-                                    context,
-                                    widget.runtime,
-                                    startTimer: false,
-                                  );
-                                },
-                        ),
-                      ]),
+                      _section(
+                        '高级设置',
+                        [
+                          _toggle(
+                            'disableLocalResume',
+                            '禁用本地恢复',
+                            resolved.disableLocalResume,
+                          ),
+                          _toggle(
+                            'disableCloudResume',
+                            '禁用云端恢复',
+                            resolved.disableCloudResume,
+                          ),
+                          SwitchListTile(
+                            key: const ValueKey('syncHistory'),
+                            title: const Text('上传云端收听进度'),
+                            subtitle: const Text('仅控制上传，不影响云端恢复'),
+                            value: _global['syncHistory'] == true,
+                            onChanged: _busy ? null : _sync,
+                          ),
+                          ListTile(
+                            title: const Text('重试进度上传'),
+                            subtitle: _historyResult == null
+                                ? null
+                                : Text(_historyResult!),
+                            trailing: const Icon(Icons.sync),
+                            onTap: _busy ? null : _retryHistory,
+                          ),
+                          SwitchListTile(
+                            title: const Text('暂停播放时也暂停当前下载'),
+                            value:
+                                download['pauseDownloadWithPlayback'] == true,
+                            onChanged: _busy
+                                ? null
+                                : (value) {
+                                    AppLog.instance.trace(
+                                      "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState.build.closure#1.closure#4",
+                                    );
+                                    _downloadOption(
+                                      'pauseDownloadWithPlayback',
+                                      value,
+                                    );
+                                  },
+                          ),
+                          SwitchListTile(
+                            title: const Text('定时结束后继续下载'),
+                            value:
+                                download['continueDownloadAfterSleep'] == true,
+                            onChanged: _busy
+                                ? null
+                                : (value) {
+                                    AppLog.instance.trace(
+                                      "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState.build.closure#1.closure#5",
+                                    );
+                                    _downloadOption(
+                                      'continueDownloadAfterSleep',
+                                      value,
+                                    );
+                                  },
+                          ),
+                          ListTile(
+                            title: const Text('定时关闭偏好'),
+                            trailing: const Icon(Icons.timer_outlined),
+                            onTap: _busy
+                                ? null
+                                : () {
+                                    AppLog.instance.trace(
+                                      "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState.build.closure#1.closure#6",
+                                    );
+                                    showSleepTimerDialog(
+                                      context,
+                                      widget.runtime,
+                                      startTimer: false,
+                                    );
+                                  },
+                          ),
+                        ],
+                        expandable: true,
+                      ),
                     ] else
                       ListTile(
                         title: const Text('全局播放设置'),

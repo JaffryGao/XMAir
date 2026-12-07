@@ -7,7 +7,6 @@ import '../api/xmly_browse.dart';
 import '../api/xmly_client.dart';
 import '../api/xmly_experience.dart';
 import '../common/widgets/app_header.dart';
-import '../common/widgets/app_tab_button.dart';
 import '../models/xmly_models.dart';
 import '../services/app_log.dart';
 import '../services/app_runtime.dart';
@@ -254,138 +253,232 @@ class _HomeBrowsePageState extends State<HomeBrowsePage> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          if (_categories.isNotEmpty)
-            AppTabStrip(
-              children: [
-                AppTabButton(
-                  key: const ValueKey('browseCategory0'),
-                  label: '全部',
-                  selected: _category == 0,
-                  onPressed: () {
-                    AppLog.instance.trace(
-                      "lib/pages/home_browse_page.dart::_HomeBrowsePageState.build.closure#2",
-                    );
-                    return _select(category: 0);
-                  },
-                ),
-                for (final category in _categories)
-                  AppTabButton(
-                    key: ValueKey('browseCategory${category.id}'),
-                    label: category.title,
-                    selected: _category == category.id,
-                    onPressed: () {
-                      AppLog.instance.trace(
-                        "lib/pages/home_browse_page.dart::_HomeBrowsePageState.build.closure#3",
-                      );
-                      return _select(category: category.id);
-                    },
-                  ),
-              ],
-            ),
-          AppTabStrip(
-            children: [
-              for (final sort in const {1: '综合', 2: '最近更新', 3: '最多播放'}.entries)
-                AppTabButton(
-                  key: ValueKey('browseSort${sort.key}'),
-                  label: sort.value,
-                  selected: _sort == sort.key,
-                  onPressed: () {
-                    AppLog.instance.trace(
-                      "lib/pages/home_browse_page.dart::_HomeBrowsePageState.build.closure#4",
-                    );
-                    return _select(sort: sort.key);
-                  },
-                ),
-            ],
-          ),
-          SizedBox(
-            height: 2,
-            child: _busy
-                ? const LinearProgressIndicator(semanticsLabel: '正在加载专辑')
-                : null,
-          ),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: () {
-                AppLog.instance.trace(
-                  "lib/pages/home_browse_page.dart::_HomeBrowsePageState.build.closure#5",
-                );
-                return _load(reset: true);
-              },
-              child: AppScrollbar(
-                controller: _scroll,
-                child: CustomScrollView(
-                  controller: _scroll,
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  slivers: [
-                    if (_albums.isNotEmpty)
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                        sliver: HomeAlbumSection(
-                          section: HomeSection(
-                            title: '专辑',
-                            albums: _albums,
-                            stats: _stats,
-                          ),
-                          showHeading: false,
-                          onOpenAlbum: widget.onOpenAlbum,
-                        ),
-                      ),
-                    if (_error != null)
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.all(20),
-                          child: Column(
-                            children: [
-                              Text(_error!, textAlign: TextAlign.center),
-                              const SizedBox(height: 8),
-                              OutlinedButton(
-                                key: const ValueKey('browseRetry'),
-                                onPressed: () {
-                                  AppLog.instance.trace(
-                                    "lib/pages/home_browse_page.dart::_HomeBrowsePageState.build.closure#6",
-                                  );
-                                  _load(reset: _retryReset);
-                                },
-                                child: const Text('重试'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    if (!_busy && _error == null && _albums.isEmpty)
-                      const SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: Center(child: Text('这个分类暂时没有专辑')),
-                      ),
-                    if (_albums.isNotEmpty && _error == null)
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                          child: Center(
-                            child: _hasMore
-                                ? OutlinedButton(
-                                    key: const ValueKey('browseMore'),
-                                    onPressed: _busy ? null : _load,
-                                    child: Text(_busy ? '加载中' : '加载更多'),
-                                  )
-                                : Text(
-                                    '已显示全部',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall,
+      body: RefreshIndicator(
+        onRefresh: () {
+          AppLog.instance.trace(
+            "lib/pages/home_browse_page.dart::_HomeBrowsePageState.build.closure#5",
+          );
+          return _load(reset: true);
+        },
+        child: AppScrollbar(
+          controller: _scroll,
+          child: CustomScrollView(
+            controller: _scroll,
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (_categories.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                        child: ScrollConfiguration(
+                          behavior: ScrollConfiguration.of(
+                            context,
+                          ).copyWith(scrollbars: false),
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                _BrowseFilterTab(
+                                  key: const ValueKey('browseCategory0'),
+                                  label: '全部',
+                                  selected: _category == 0,
+                                  onTap: () => _select(category: 0),
+                                ),
+                                for (final category in _categories) ...[
+                                  const SizedBox(width: 18),
+                                  _BrowseFilterTab(
+                                    key: ValueKey('browseCategory${category.id}'),
+                                    label: category.title,
+                                    selected: _category == category.id,
+                                    onTap: () => _select(category: category.id),
                                   ),
+                                ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+                      child: Row(
+                        children: [
+                          for (final sort in const {
+                            1: '综合',
+                            2: '最近更新',
+                            3: '最多播放',
+                          }.entries) ...[
+                            if (sort.key > 1) const SizedBox(width: 8),
+                            InkWell(
+                              key: ValueKey('browseSort${sort.key}'),
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () {
+                                AppLog.instance.trace(
+                                  "lib/pages/home_browse_page.dart::_HomeBrowsePageState.build.closure#4",
+                                );
+                                _select(sort: sort.key);
+                              },
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 180),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(10),
+                                  color: _sort == sort.key
+                                      ? Theme.of(context)
+                                            .colorScheme
+                                            .primaryContainer
+                                            .withValues(alpha: 0.72)
+                                      : Colors.transparent,
+                                ),
+                                child: Text(
+                                  sort.value,
+                                  style: Theme.of(context).textTheme.labelMedium
+                                      ?.copyWith(
+                                        fontWeight: _sort == sort.key
+                                            ? FontWeight.w600
+                                            : FontWeight.w500,
+                                        color: _sort == sort.key
+                                            ? Theme.of(
+                                                context,
+                                              ).colorScheme.primary
+                                            : Theme.of(
+                                                context,
+                                              ).colorScheme.onSurfaceVariant,
+                                      ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    SizedBox(
+                      height: 2,
+                      child: _busy
+                          ? const LinearProgressIndicator(
+                              semanticsLabel: '正在加载专辑',
+                            )
+                          : null,
+                    ),
                   ],
                 ),
               ),
-            ),
+              if (_albums.isNotEmpty)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  sliver: HomeAlbumSection(
+                    section: HomeSection(
+                      title: '专辑',
+                      albums: _albums,
+                      stats: _stats,
+                    ),
+                    showHeading: false,
+                    onOpenAlbum: widget.onOpenAlbum,
+                  ),
+                ),
+              if (_error != null)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      children: [
+                        Text(_error!, textAlign: TextAlign.center),
+                        const SizedBox(height: 8),
+                        OutlinedButton(
+                          key: const ValueKey('browseRetry'),
+                          onPressed: () {
+                            AppLog.instance.trace(
+                              "lib/pages/home_browse_page.dart::_HomeBrowsePageState.build.closure#6",
+                            );
+                            _load(reset: _retryReset);
+                          },
+                          child: const Text('重试'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (!_busy && _error == null && _albums.isEmpty)
+                const SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(child: Text('这个分类暂时没有专辑')),
+                ),
+              if (_albums.isNotEmpty && _error == null)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                    child: Center(
+                      child: _hasMore
+                          ? OutlinedButton(
+                              key: const ValueKey('browseMore'),
+                              onPressed: _busy ? null : _load,
+                              child: Text(_busy ? '加载中' : '加载更多'),
+                            )
+                          : Text(
+                              '已显示全部',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                    ),
+                  ),
+                ),
+            ],
           ),
-        ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BrowseFilterTab extends StatelessWidget {
+  const _BrowseFilterTab({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    super.key,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontSize: 14.5,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected ? colors.onSurface : colors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 4),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              width: selected ? 14 : 0,
+              height: 2.5,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(999),
+                color: colors.primary,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
