@@ -13,6 +13,8 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:path/path.dart' as p;
 import 'package:sentry_flutter/sentry_flutter.dart';
 
+import '../common/widgets/xmair_dialog.dart';
+
 import '../services/app_log.dart';
 import '../services/webview_log.dart';
 
@@ -498,12 +500,13 @@ class _GeetestDialogState extends State<GeetestDialog> {
 
         if (didPop) _invalidate();
       },
-      child: AlertDialog(
-        insetPadding: const EdgeInsets.all(12),
-        contentPadding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+      child: XMAirDialog(
+        maxWidth: 440,
+        scrollable: false,
+        contentPadding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+        icon: const XMAirDialogBadge(icon: Icons.verified_user_outlined),
         title: const Text('安全验证', maxLines: 1, overflow: TextOverflow.ellipsis),
         content: SizedBox(
-          width: 440,
           height: min(440.0, MediaQuery.sizeOf(context).height * 0.6),
           child: _error != null
               ? SingleChildScrollView(

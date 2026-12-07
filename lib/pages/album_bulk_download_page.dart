@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../api/xmly_client.dart';
 import '../common/widgets/app_header.dart';
 import '../common/widgets/app_scrollbar.dart';
+import '../common/widgets/xmair_dialog.dart';
 import '../models/xmly_models.dart';
 import '../services/account_service.dart';
 import '../services/app_log.dart';
@@ -772,8 +773,8 @@ class _AlbumBulkDownloadPageState extends State<AlbumBulkDownloadPage> {
         AppLog.instance.trace(
           "lib/pages/album_bulk_download_page.dart::_AlbumBulkDownloadPageState._chooseRange.closure#1",
         );
-        return AlertDialog(
-          scrollable: true,
+        return XMAirDialog(
+          icon: const XMAirDialogBadge(icon: Icons.download_rounded),
           title: const Text('下载选定范围声音'),
           content: Form(
             key: form,
@@ -781,6 +782,7 @@ class _AlbumBulkDownloadPageState extends State<AlbumBulkDownloadPage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Text('按官方声音序号选择，包含起止集。也可返回列表勾选200集分段或单集。'),
+                const SizedBox(height: 12),
                 TextFormField(
                   controller: start,
                   keyboardType: TextInputType.number,
@@ -795,6 +797,7 @@ class _AlbumBulkDownloadPageState extends State<AlbumBulkDownloadPage> {
                         : null;
                   },
                 ),
+                const SizedBox(height: 10),
                 TextFormField(
                   controller: end,
                   keyboardType: TextInputType.number,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../common/widgets/xmair_dialog.dart';
 import '../services/app_runtime.dart';
 import '../services/app_log.dart';
 import '../storage/app_storage.dart';
@@ -174,62 +175,53 @@ class _WindowCloseChoiceDialogState extends State<WindowCloseChoiceDialog> {
     AppLog.instance.trace(
       "lib/pages/window_close_preferences.dart::_WindowCloseChoiceDialogState.build",
     );
-    return AlertDialog(
+    return XMAirDialog(
       key: const ValueKey('windowCloseChoiceDialog'),
-      constraints: const BoxConstraints(maxWidth: 520),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      scrollable: true,
-      titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-      contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 4),
-      actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      maxWidth: 480,
       title: const Text('关闭主窗口'),
-      content: SizedBox(
-        width: 472,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _option(
-              action: WindowCloseAction.tray,
-              icon: Icons.minimize_rounded,
-              description: '播放不中断，点击右下角托盘图标恢复',
-              recommended: true,
-            ),
-            const SizedBox(height: 10),
-            _option(
-              action: WindowCloseAction.mini,
-              icon: Icons.picture_in_picture_alt_rounded,
-              description: '保留封面和播放控制，方便随时操作',
-            ),
-            const SizedBox(height: 10),
-            _option(
-              action: WindowCloseAction.exit,
-              icon: Icons.power_settings_new_rounded,
-              description: '停止播放并退出 XMAir',
-            ),
-            const SizedBox(height: 16),
-            CheckboxListTile(
-              key: const ValueKey('rememberWindowCloseChoice'),
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              title: const Text('记住我的选择'),
-              subtitle: const Text('下次直接使用所选方式，可在设置中更改'),
-              value: _remember,
-              onChanged: (value) {
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _option(
+            action: WindowCloseAction.tray,
+            icon: Icons.minimize_rounded,
+            description: '播放不中断，点击右下角托盘图标恢复',
+            recommended: true,
+          ),
+          const SizedBox(height: 10),
+          _option(
+            action: WindowCloseAction.mini,
+            icon: Icons.picture_in_picture_alt_rounded,
+            description: '保留封面和播放控制，方便随时操作',
+          ),
+          const SizedBox(height: 10),
+          _option(
+            action: WindowCloseAction.exit,
+            icon: Icons.power_settings_new_rounded,
+            description: '停止播放并退出 XMAir',
+          ),
+          const SizedBox(height: 16),
+          CheckboxListTile(
+            key: const ValueKey('rememberWindowCloseChoice'),
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: const Text('记住我的选择'),
+            subtitle: const Text('下次直接使用所选方式，可在设置中更改'),
+            value: _remember,
+            onChanged: (value) {
+              AppLog.instance.trace(
+                "lib/pages/window_close_preferences.dart::_WindowCloseChoiceDialogState.build.closure#1",
+              );
+              setState(() {
                 AppLog.instance.trace(
-                  "lib/pages/window_close_preferences.dart::_WindowCloseChoiceDialogState.build.closure#1",
+                  "lib/pages/window_close_preferences.dart::_WindowCloseChoiceDialogState.build.closure#1.closure#1",
                 );
-                setState(() {
-                  AppLog.instance.trace(
-                    "lib/pages/window_close_preferences.dart::_WindowCloseChoiceDialogState.build.closure#1.closure#1",
-                  );
-                  _remember = value == true;
-                });
-              },
-            ),
-          ],
-        ),
+                _remember = value == true;
+              });
+            },
+          ),
+        ],
       ),
       actions: [
         TextButton(

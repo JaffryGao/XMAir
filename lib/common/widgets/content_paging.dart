@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/app_log.dart';
 import 'adaptive_text.dart';
+import 'xmair_dialog.dart';
 
 class ContentPaging extends StatelessWidget {
   const ContentPaging({
@@ -41,7 +42,9 @@ class ContentPaging extends StatelessWidget {
           Navigator.of(context).pop(selected);
         }
 
-        return AlertDialog(
+        return XMAirDialog(
+          maxWidth: 360,
+          icon: const XMAirDialogBadge(icon: Icons.swap_horiz_rounded),
           title: const Text('跳转页码'),
           content: Form(
             key: form,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import "../../services/app_log.dart";
+import '../../services/app_log.dart';
+import 'xmair_dialog.dart';
 
 Future<bool> showConfirmationDialog(
   BuildContext context,
@@ -17,7 +18,7 @@ Future<bool> showConfirmationDialog(
           AppLog.instance.trace(
             "lib/common/widgets/confirmation_dialog.dart::showConfirmationDialog.closure#1",
           );
-          return AlertDialog(
+          return XMAirDialog(
             title: title,
             content: content,
             actions: [

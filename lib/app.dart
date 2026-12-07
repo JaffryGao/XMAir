@@ -18,6 +18,7 @@ import 'common/widgets/prism_liquid_glass.dart';
 import 'common/widgets/scroll_behavior.dart';
 import 'common/widgets/app_shutdown_overlay.dart';
 import 'common/widgets/log_upload_prompt_host.dart';
+import 'common/widgets/xmair_dialog.dart';
 import 'pages/shell_page.dart';
 import 'pages/download_page.dart';
 import 'pages/player_panel.dart';
@@ -377,7 +378,7 @@ class _MyAppState extends State<MyApp> with WindowListener {
                 AppLog.instance.trace(
                   "lib/app.dart::_MyAppState._handleClose.closure#1.closure#3",
                 );
-                return AlertDialog(
+                return XMAirDialog(
                   title: const Text('暂停下载并退出？'),
                   content: const Text('下次打开后可手动继续。'),
                   actions: [

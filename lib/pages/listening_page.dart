@@ -12,6 +12,7 @@ import '../common/widgets/adaptive_text.dart';
 import '../common/widgets/app_tab_button.dart';
 import '../common/widgets/confirmation_dialog.dart';
 import '../common/widgets/liquid_glass_surface.dart';
+import '../common/widgets/xmair_dialog.dart';
 import '../models/xmly_models.dart';
 import '../services/app_log.dart';
 import '../services/app_runtime.dart';
@@ -147,54 +148,63 @@ class _BookmarkNoteDialogState extends State<_BookmarkNoteDialog> {
     );
     return PopScope(
       canPop: !_saving,
-      child: AlertDialog(
+      child: XMAirDialog(
+        icon: const XMAirDialogBadge(icon: Icons.bookmark_outline_rounded),
         title: const Text('书签备注'),
-        scrollable: true,
-        content: SizedBox(
-          width: 440,
-          child: Form(
-            key: _form,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  widget.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+        content: Form(
+          key: _form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                widget.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
                 ),
-                Text('书签位置 ${playbackTime(widget.position)}'),
-                const SizedBox(height: 12),
-                TextFormField(
-                  key: const ValueKey('bookmarkNote'),
-                  controller: _note,
-                  enabled: !_saving,
-                  autofocus: true,
-                  minLines: 2,
-                  maxLines: 5,
-                  maxLength: 1000,
-                  decoration: const InputDecoration(
-                    labelText: '备注（可选）',
-                    hintText: '例如：重点概念、例题；清空可移除备注',
-                  ),
-                  validator: (text) {
-                    AppLog.instance.trace(
-                      "lib/pages/listening_page.dart::_BookmarkNoteDialogState.build.closure#1",
-                    );
-                    return (text ?? '').characters.length > 1000
-                        ? '备注不能超过 1000 字'
-                        : null;
-                  },
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '书签位置 ${playbackTime(widget.position)}',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
-                if (_error != null)
-                  Text(
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: const ValueKey('bookmarkNote'),
+                controller: _note,
+                enabled: !_saving,
+                autofocus: true,
+                minLines: 2,
+                maxLines: 5,
+                maxLength: 1000,
+                decoration: const InputDecoration(
+                  labelText: '备注（可选）',
+                  hintText: '例如：重点概念、例题；清空可移除备注',
+                ),
+                validator: (text) {
+                  AppLog.instance.trace(
+                    "lib/pages/listening_page.dart::_BookmarkNoteDialogState.build.closure#1",
+                  );
+                  return (text ?? '').characters.length > 1000
+                      ? '备注不能超过 1000 字'
+                      : null;
+                },
+              ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
                     _error!,
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.error,
                     ),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
         ),
         actions: [
@@ -1287,11 +1297,13 @@ class _ListeningPageState extends State<ListeningPage>
             "lib/pages/listening_page.dart::_ListeningPageState._removeFavorite.closure#1",
           );
 
-          return SimpleDialog(
+          return XMAirSimpleDialog(
             title: const Text('从哪个账号取消收藏'),
             children: [
               for (final owner in owners)
-                SimpleDialogOption(
+                XMAirDialogOption(
+                  leading: const Icon(Icons.person_outline_rounded, size: 20),
+                  trailing: const Icon(Icons.chevron_right_rounded, size: 18),
                   onPressed: () {
                     AppLog.instance.trace(
                       "lib/pages/listening_page.dart::_ListeningPageState._removeFavorite.closure#1.closure#1",

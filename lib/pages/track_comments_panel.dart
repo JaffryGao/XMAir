@@ -9,6 +9,7 @@ import '../models/xmly_models.dart';
 import '../common/widgets/app_scrollbar.dart';
 import '../common/widgets/liquid_glass_surface.dart';
 import '../common/widgets/logged_network_image.dart';
+import '../common/widgets/xmair_dialog.dart';
 import '../services/app_log.dart';
 import '../services/app_runtime.dart';
 import 'comment_text.dart';
@@ -590,7 +591,7 @@ class _CommentContentState extends State<_CommentContent> {
             AppLog.instance.trace(
               "lib/pages/track_comments_panel.dart::_CommentContentState._mutate.closure#2",
             );
-            return AlertDialog(
+            return XMAirDialog(
               title: const Text('删除评论？'),
               content: const Text('删除后无法恢复。'),
               actions: [
