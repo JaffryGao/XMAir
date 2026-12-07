@@ -531,7 +531,8 @@ class UpdateService extends ChangeNotifier {
       for (final line in const LineSplitter().convert(response.data ?? '')) {
         final match = RegExp(r'^([a-fA-F0-9]{64})[ \t]+\*?(.+)$')
             .firstMatch(line.trim());
-        if (match != null && match[2] == asset.name)
+        if (match != null &&
+            match[2]!.replaceFirst(RegExp(r'^\./'), '') == asset.name)
           return match[1]!.toLowerCase();
       }
       throw const FormatException('安装包校验信息不完整，暂时无法安装');
