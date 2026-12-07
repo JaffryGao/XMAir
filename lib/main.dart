@@ -49,7 +49,6 @@ Future<void> main(List<String> arguments) async {
         'PiliPlus': 'windows/LICENSE.PiliPlus',
         'Android 原生音频组件': 'licenses/android/THIRD-PARTY-NOTICES.txt',
         'FFmpeg / FFprobe 与 LAME': 'licenses/media/THIRD-PARTY-NOTICES.txt',
-        'HarmonyOS Sans': 'licenses/fonts/HarmonyOS_Sans_SC_LICENSE.txt',
       }.entries) {
         yield LicenseEntryWithLineBreaks([
           entry.key,

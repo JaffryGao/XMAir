@@ -858,8 +858,6 @@ class _AboutSettings extends StatelessWidget {
                   SelectableText('https://github.com/chen08209/FlClash'),
                   SizedBox(height: 12),
                   Text('底层 ximalaya 协议组件来自 XIAOYA Nano（AGPL-3.0-or-later）。'),
-                  SizedBox(height: 12),
-                  Text('本应用使用 HarmonyOS Sans 字体，版权归华为终端有限公司所有。完整字体许可见“查看许可”。'),
                   SizedBox(height: 8),
                   Text(
                     '应用与第三方许可证见“查看许可”，对应源码和构建来源见项目仓库；桌面包另附 LICENSE、NOTICE 和 licenses。',

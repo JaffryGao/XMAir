@@ -1,5 +1,5 @@
 <div align="center">
-  <img width="128" height="128" src="assets/branding/xmair_icon.png" alt="XMAir">
+  <img width="128" height="128" src="docs/xmair_readme_icon.png" alt="XMAir">
   <h1>XMAir</h1>
   <p>基于 XMPlus 深度魔改重构的极简液态玻璃音频客户端（ximalaya 第三方客户端）</p>
 
