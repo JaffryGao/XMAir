@@ -774,48 +774,77 @@ class _AlbumBulkDownloadPageState extends State<AlbumBulkDownloadPage> {
           "lib/pages/album_bulk_download_page.dart::_AlbumBulkDownloadPageState._chooseRange.closure#1",
         );
         return XMAirDialog(
+          maxWidth: 380,
           icon: const XMAirDialogBadge(icon: Icons.download_rounded),
-          title: const Text('下载选定范围声音'),
+          title: const Text('下载选定范围'),
+          subtitle: Text('共 $_total 集，包含起止集'),
           content: Form(
             key: form,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('按官方声音序号选择，包含起止集。也可返回列表勾选200集分段或单集。'),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: start,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: '起始集'),
-                  validator: (value) {
-                    AppLog.instance.trace(
-                      "lib/pages/album_bulk_download_page.dart::_AlbumBulkDownloadPageState._chooseRange.closure#1.closure#1",
-                    );
-                    final number = int.tryParse(value?.trim() ?? '');
-                    return number == null || number < 1 || number > _total
-                        ? '请输入1到$_total之间的序号'
-                        : null;
-                  },
+                Expanded(
+                  child: TextFormField(
+                    controller: start,
+                    keyboardType: TextInputType.number,
+                    textAlign: TextAlign.center,
+                    decoration: InputDecoration(
+                      labelText: '起始集',
+                      filled: true,
+                      fillColor: Theme.of(
+                        context,
+                      ).colorScheme.onSurface.withValues(alpha: 0.045),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                    validator: (value) {
+                      AppLog.instance.trace(
+                        "lib/pages/album_bulk_download_page.dart::_AlbumBulkDownloadPageState._chooseRange.closure#1.closure#1",
+                      );
+                      final number = int.tryParse(value?.trim() ?? '');
+                      return number == null || number < 1 || number > _total
+                          ? '1–$_total'
+                          : null;
+                    },
+                  ),
                 ),
-                const SizedBox(height: 10),
-                TextFormField(
-                  controller: end,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: '结束集'),
-                  validator: (value) {
-                    AppLog.instance.trace(
-                      "lib/pages/album_bulk_download_page.dart::_AlbumBulkDownloadPageState._chooseRange.closure#1.closure#2",
-                    );
-                    final first = int.tryParse(start.text.trim());
-                    final last = int.tryParse(value?.trim() ?? '');
-                    if (first == null ||
-                        last == null ||
-                        last < first ||
-                        last > _total) {
-                      return '结束集须不小于起始集且不超过$_total';
-                    }
-                    return null;
-                  },
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 16),
+                  child: Icon(Icons.arrow_forward_rounded, size: 18),
+                ),
+                Expanded(
+                  child: TextFormField(
+                    controller: end,
+                    keyboardType: TextInputType.number,
+                    textAlign: TextAlign.center,
+                    decoration: InputDecoration(
+                      labelText: '结束集',
+                      filled: true,
+                      fillColor: Theme.of(
+                        context,
+                      ).colorScheme.onSurface.withValues(alpha: 0.045),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                    validator: (value) {
+                      AppLog.instance.trace(
+                        "lib/pages/album_bulk_download_page.dart::_AlbumBulkDownloadPageState._chooseRange.closure#1.closure#2",
+                      );
+                      final first = int.tryParse(start.text.trim());
+                      final last = int.tryParse(value?.trim() ?? '');
+                      if (first == null ||
+                          last == null ||
+                          last < first ||
+                          last > _total) {
+                        return '≤$_total 且 ≥起始';
+                      }
+                      return null;
+                    },
+                  ),
                 ),
               ],
             ),

@@ -43,18 +43,30 @@ class ContentPaging extends StatelessWidget {
         }
 
         return XMAirDialog(
-          maxWidth: 360,
+          maxWidth: 340,
           icon: const XMAirDialogBadge(icon: Icons.swap_horiz_rounded),
           title: const Text('跳转页码'),
+          subtitle: Text('共 $last 页'),
           content: Form(
             key: form,
             child: TextFormField(
               initialValue: '$page',
               autofocus: true,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
               keyboardType: TextInputType.number,
               decoration: InputDecoration(
-                labelText: '页码',
-                helperText: '请输入 1–$last 页',
+                hintText: '1–$last',
+                filled: true,
+                fillColor: Theme.of(
+                  context,
+                ).colorScheme.onSurface.withValues(alpha: 0.045),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
               ),
               validator: (value) {
                 AppLog.instance.trace(

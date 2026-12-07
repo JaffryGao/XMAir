@@ -115,12 +115,13 @@ Future<({String identity, bool polling})?> _chooseDownloadAccount(
           );
           return XMAirSimpleDialog(
             icon: const XMAirDialogBadge(icon: Icons.download_rounded),
-            title: const Text('下载账号'),
+            title: const Text('选择下载账号'),
+            subtitle: const Text('指定用于本次下载请求的账号'),
             children: [
-              SwitchListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                title: const Text('轮询'),
-                subtitle: const Text('请求失败时尝试下一个账号；扣时结果不明时停止'),
+              XMAirDialogSwitchRow(
+                icon: Icons.sync_alt_rounded,
+                title: '自动轮询切换',
+                subtitle: '请求失败时尝试下一账号，扣时不明时停止',
                 value: polling,
                 onChanged: (value) {
                   AppLog.instance.trace(
@@ -134,11 +135,12 @@ Future<({String identity, bool polling})?> _chooseDownloadAccount(
                   });
                 },
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 10),
               for (final id in accountIds)
                 XMAirDialogOption(
                   leading: const Icon(Icons.person_outline_rounded, size: 20),
                   trailing: const Icon(Icons.chevron_right_rounded, size: 18),
+                  subtitle: id == primary ? const Text('当前主账号') : null,
                   onPressed: () {
                     AppLog.instance.trace(
                       "lib/pages/download_page.dart::_chooseDownloadAccount.closure#1.closure#1.closure#2",
@@ -146,20 +148,20 @@ Future<({String identity, bool polling})?> _chooseDownloadAccount(
                     Navigator.pop(context, id);
                   },
                   child: Text(
-                    '账号 ${(runtime.storage.state['accounts'] as Map)[id]['uid']}'
-                    '${id == primary ? ' · 主账号' : ''}',
+                    '账号 ${(runtime.storage.state['accounts'] as Map)[id]['uid']}',
                   ),
                 ),
               XMAirDialogOption(
                 leading: const Icon(Icons.public_rounded, size: 20),
                 trailing: const Icon(Icons.chevron_right_rounded, size: 18),
+                subtitle: const Text('仅限免费声音'),
                 onPressed: () {
                   AppLog.instance.trace(
                     "lib/pages/download_page.dart::_chooseDownloadAccount.closure#1.closure#1.closure#3",
                   );
                   Navigator.pop(context, 'anonymous');
                 },
-                child: const Text('不登录（免费内容）'),
+                child: const Text('不登录'),
               ),
             ],
           );
@@ -473,35 +475,45 @@ Future<bool> confirmDownloadBatch(
             "lib/pages/download_page.dart::confirmDownloadBatch.closure#1",
           );
           return XMAirDialog(
-            maxWidth: 480,
+            maxWidth: 460,
             icon: const XMAirDialogBadge(icon: Icons.download_rounded),
             title: Text(
               batch.albumId == null ? '下载 ${batch.items.length} 集' : '下载整个专辑',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
+            subtitle: Text(
+              batch.totalSeconds == 0
+                  ? '无需扣除奖励听时'
+                  : '预计扣除 ${batch.totalSeconds} 秒听时',
+            ),
             content: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                  if (batch.albumId != null) ...[
-                    Text(
-                      '共 ${batch.albumTotalCount ?? "未知"} 集，首批 ${batch.items.length} 集。'
-                      '当前页处理结束后再请求下一页，单集失败不影响其余声音。',
-                    ),
-                    const SizedBox(height: 8),
-                    const Text('后续每页继续按正常规则逐集扣时；已下载声音自动跳过，可随时暂停。'),
-                    const SizedBox(height: 8),
-                  ],
-                  Text(
-                    batch.totalSeconds == 0
-                        ? '本批预览无需扣除奖励听时'
-                        : '本批预计扣除 ${batch.totalSeconds} 秒（按实际使用的账号逐集扣除）',
+                XMAirDialogCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (batch.albumId != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text(
+                            '共 ${batch.albumTotalCount ?? "未知"} 集 · 首批 ${batch.items.length} 集，已下载将自动跳过。',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                      Text(
+                        batch.totalSeconds > 0
+                            ? '逐集扣除整首时长，失败或取消不自动退回；原任务重试不重复扣时。'
+                            : '当前批次均为免费或已授权内容，可直接开始下载。',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
-                  if (batch.totalSeconds > 0) ...[
-                    const SizedBox(height: 8),
-                    const Text('逐集扣除整首时长，下载失败或取消不自动退回。原任务重试不会重复扣时。'),
-                  ],
+                ),
                   if (batch.items.isNotEmpty) const SizedBox(height: 12),
                   if (batch.items.isNotEmpty)
                     SizedBox(
@@ -917,122 +929,154 @@ class _DownloadPageState extends State<DownloadPage> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
+              subtitle: const Text('仅重跑本地转码与保存，不重新取流或扣时'),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                      const Text('仅重跑处理，不重新取流或扣时。'),
-                      DropdownButton<String>(
-                        isExpanded: true,
-                        value: format,
-                        items: const [
-                          DropdownMenuItem(
-                            value: 'original',
-                            child: Text('原格式'),
-                          ),
-                          DropdownMenuItem(value: 'mp3', child: Text('MP3')),
-                          DropdownMenuItem(value: 'm4a', child: Text('M4A')),
-                          DropdownMenuItem(value: 'm4b', child: Text('M4B')),
-                          DropdownMenuItem(value: 'flac', child: Text('FLAC')),
-                        ],
-                        onChanged: (value) {
-                          AppLog.instance.trace(
-                            "lib/pages/download_page.dart::_DownloadPageState._adjustProcessing.closure#1.closure#1.closure#1",
-                          );
-                          update(() {
-                            AppLog.instance.trace(
-                              "lib/pages/download_page.dart::_DownloadPageState._adjustProcessing.closure#1.closure#1.closure#1.closure#1",
-                            );
-
-                            format = value!;
-                          });
-                        },
+                  DropdownButtonFormField<String>(
+                    initialValue: format,
+                    decoration: InputDecoration(
+                      labelText: '输出格式',
+                      filled: true,
+                      fillColor: Theme.of(
+                        context,
+                      ).colorScheme.onSurface.withValues(alpha: 0.045),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
                       ),
-                      if (format != 'original' && format != 'flac')
-                        DropdownButton<int>(
-                          isExpanded: true,
-                          value: bitrate,
-                          items: [
-                            for (final value in [32, 64, 96, 128, 192])
-                              DropdownMenuItem(
-                                value: value,
-                                child: Text('$value kbps'),
-                              ),
-                          ],
-                          onChanged: (value) {
-                            AppLog.instance.trace(
-                              "lib/pages/download_page.dart::_DownloadPageState._adjustProcessing.closure#1.closure#1.closure#2",
-                            );
-                            update(() {
-                              AppLog.instance.trace(
-                                "lib/pages/download_page.dart::_DownloadPageState._adjustProcessing.closure#1.closure#1.closure#2.closure#1",
-                              );
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'original', child: Text('原格式')),
+                      DropdownMenuItem(value: 'mp3', child: Text('MP3')),
+                      DropdownMenuItem(value: 'm4a', child: Text('M4A')),
+                      DropdownMenuItem(value: 'm4b', child: Text('M4B')),
+                      DropdownMenuItem(value: 'flac', child: Text('FLAC')),
+                    ],
+                    onChanged: (value) {
+                      AppLog.instance.trace(
+                        "lib/pages/download_page.dart::_DownloadPageState._adjustProcessing.closure#1.closure#1.closure#1",
+                      );
+                      update(() {
+                        AppLog.instance.trace(
+                          "lib/pages/download_page.dart::_DownloadPageState._adjustProcessing.closure#1.closure#1.closure#1.closure#1",
+                        );
 
-                              bitrate = value!;
-                            });
-                          },
+                        format = value!;
+                      });
+                    },
+                  ),
+                  if (format != 'original' && format != 'flac') ...[
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<int>(
+                      initialValue: bitrate,
+                      decoration: InputDecoration(
+                        labelText: '目标码率',
+                        filled: true,
+                        fillColor: Theme.of(
+                          context,
+                        ).colorScheme.onSurface.withValues(alpha: 0.045),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide.none,
                         ),
-                      DropdownButton<String>(
-                        isExpanded: true,
-                        value: conflict,
-                        items: const [
-                          DropdownMenuItem(
-                            value: 'skip',
-                            child: Text(
-                              '同名：校验后跳过',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          DropdownMenuItem(
-                            value: 'overwrite',
-                            child: Text(
-                              '同名：新文件完成后替换',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          DropdownMenuItem(
-                            value: 'number',
-                            child: Text(
-                              '同名：自动加编号',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                        onChanged: (value) {
-                          AppLog.instance.trace(
-                            "lib/pages/download_page.dart::_DownloadPageState._adjustProcessing.closure#1.closure#1.closure#3",
-                          );
-                          update(() {
-                            AppLog.instance.trace(
-                              "lib/pages/download_page.dart::_DownloadPageState._adjustProcessing.closure#1.closure#1.closure#3.closure#1",
-                            );
-
-                            conflict = value!;
-                          });
-                        },
                       ),
-                      CheckboxListTile(
-                        contentPadding: EdgeInsets.zero,
-                        value: currentTools,
-                        title: const Text('使用当前工具路径'),
-                        onChanged: (value) {
+                      items: [
+                        for (final value in [32, 64, 96, 128, 192])
+                          DropdownMenuItem(
+                            value: value,
+                            child: Text('$value kbps'),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        AppLog.instance.trace(
+                          "lib/pages/download_page.dart::_DownloadPageState._adjustProcessing.closure#1.closure#1.closure#2",
+                        );
+                        update(() {
                           AppLog.instance.trace(
-                            "lib/pages/download_page.dart::_DownloadPageState._adjustProcessing.closure#1.closure#1.closure#4",
+                            "lib/pages/download_page.dart::_DownloadPageState._adjustProcessing.closure#1.closure#1.closure#2.closure#1",
                           );
-                          update(() {
-                            AppLog.instance.trace(
-                              "lib/pages/download_page.dart::_DownloadPageState._adjustProcessing.closure#1.closure#1.closure#4.closure#1",
-                            );
 
-                            currentTools = value!;
-                          });
-                        },
+                          bitrate = value!;
+                        });
+                      },
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: conflict,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: '同名文件处理',
+                      filled: true,
+                      fillColor: Theme.of(
+                        context,
+                      ).colorScheme.onSurface.withValues(alpha: 0.045),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'skip',
+                        child: Text(
+                          '校验后跳过',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      DropdownMenuItem(
+                        value: 'overwrite',
+                        child: Text(
+                          '新文件完成后替换',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      DropdownMenuItem(
+                        value: 'number',
+                        child: Text(
+                          '自动加编号',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ],
+                    onChanged: (value) {
+                      AppLog.instance.trace(
+                        "lib/pages/download_page.dart::_DownloadPageState._adjustProcessing.closure#1.closure#1.closure#3",
+                      );
+                      update(() {
+                        AppLog.instance.trace(
+                          "lib/pages/download_page.dart::_DownloadPageState._adjustProcessing.closure#1.closure#1.closure#3.closure#1",
+                        );
+
+                        conflict = value!;
+                      });
+                    },
                   ),
+                  const SizedBox(height: 12),
+                  XMAirDialogSwitchRow(
+                    icon: Icons.build_outlined,
+                    title: '使用当前工具路径',
+                    value: currentTools,
+                    onChanged: (value) {
+                      AppLog.instance.trace(
+                        "lib/pages/download_page.dart::_DownloadPageState._adjustProcessing.closure#1.closure#1.closure#4",
+                      );
+                      update(() {
+                        AppLog.instance.trace(
+                          "lib/pages/download_page.dart::_DownloadPageState._adjustProcessing.closure#1.closure#1.closure#4.closure#1",
+                        );
+
+                        currentTools = value;
+                      });
+                    },
+                  ),
+                ],
+              ),
               actions: [
                 TextButton(
                   onPressed: () {

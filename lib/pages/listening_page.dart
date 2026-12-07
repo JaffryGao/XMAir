@@ -149,27 +149,24 @@ class _BookmarkNoteDialogState extends State<_BookmarkNoteDialog> {
     return PopScope(
       canPop: !_saving,
       child: XMAirDialog(
+        maxWidth: 420,
         icon: const XMAirDialogBadge(icon: Icons.bookmark_outline_rounded),
         title: const Text('书签备注'),
+        subtitle: Text('时间点 ${playbackTime(widget.position)}'),
         content: Form(
           key: _form,
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                widget.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '书签位置 ${playbackTime(widget.position)}',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+              XMAirDialogCard(
+                child: Text(
+                  widget.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -181,9 +178,17 @@ class _BookmarkNoteDialogState extends State<_BookmarkNoteDialog> {
                 minLines: 2,
                 maxLines: 5,
                 maxLength: 1000,
-                decoration: const InputDecoration(
-                  labelText: '备注（可选）',
-                  hintText: '例如：重点概念、例题；清空可移除备注',
+                decoration: InputDecoration(
+                  hintText: '写点备注（留空可清除）',
+                  filled: true,
+                  fillColor: Theme.of(
+                    context,
+                  ).colorScheme.onSurface.withValues(alpha: 0.045),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide.none,
+                  ),
+                  contentPadding: const EdgeInsets.all(14),
                 ),
                 validator: (text) {
                   AppLog.instance.trace(
@@ -194,16 +199,15 @@ class _BookmarkNoteDialogState extends State<_BookmarkNoteDialog> {
                       : null;
                 },
               ),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    _error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
+              if (_error != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  _error!,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.error,
                   ),
                 ),
+              ],
             ],
           ),
         ),

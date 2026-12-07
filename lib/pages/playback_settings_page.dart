@@ -472,10 +472,63 @@ class _PlaybackSettingsPageState extends State<PlaybackSettingsPage> {
             return XMAirDialog(
               icon: const XMAirDialogBadge(icon: Icons.auto_fix_high_outlined),
               title: const Text('片头片尾建议'),
-              content: Text(
-                '跳过片头：${recommendation.skipIntroSeconds} 秒\n'
-                '跳过片尾：${recommendation.skipOutroSeconds} 秒\n\n'
-                '应用后会替换本专辑当前的片头和片尾设置。',
+              subtitle: const Text('应用后会替换本专辑当前跳过设置'),
+              content: Row(
+                children: [
+                  Expanded(
+                    child: XMAirDialogCard(
+                      child: Column(
+                        children: [
+                          Text(
+                            '跳过片头',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${recommendation.skipIntroSeconds} 秒',
+                            style: Theme.of(context).textTheme.titleLarge
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: XMAirDialogCard(
+                      child: Column(
+                        children: [
+                          Text(
+                            '跳过片尾',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${recommendation.skipOutroSeconds} 秒',
+                            style: Theme.of(context).textTheme.titleLarge
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
               actions: [
                 TextButton(
@@ -1025,7 +1078,10 @@ class _PlaybackSettingsPageState extends State<PlaybackSettingsPage> {
           return XMAirDialog(
             icon: const XMAirDialogBadge(icon: Icons.cloud_upload_outlined),
             title: const Text('上传收听进度？'),
-            content: const Text('开启后会向当前账号上传在线播放和本地播放进度。'),
+            subtitle: const Text('同步到当前账号云端历史'),
+            content: const XMAirDialogCard(
+              child: Text('开启后，在线与本地播放的进度会自动同步到你的云端收听历史。'),
+            ),
             actions: [
               TextButton(
                 onPressed: () {
