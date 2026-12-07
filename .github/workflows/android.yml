@@ -180,7 +180,7 @@ jobs:
             [[ "$package" == *"versionName='$APP_VERSION'"* ]] || { echo '::error::Unexpected APK version'; exit 1; }
             cp "$apk" "release/XMAir-$APP_VERSION-android-$target.apk"
           done
-          (cd release && sha256sum ./*.apk > SHA256SUMS)
+          (cd release && sha256sum *.apk > SHA256SUMS)
       - name: Upload verified release APKs
         uses: actions/upload-artifact@v6
         with:
