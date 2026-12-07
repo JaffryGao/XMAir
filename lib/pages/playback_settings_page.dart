@@ -4,6 +4,7 @@ import '../api/xmly_client.dart';
 import '../api/xmly_experience.dart';
 import '../common/widgets/app_header.dart';
 import '../common/widgets/local_panel.dart';
+import '../common/widgets/xmair_dialog.dart';
 import '../models/xmly_models.dart';
 import '../services/app_runtime.dart';
 import '../services/app_log.dart';
@@ -468,14 +469,13 @@ class _PlaybackSettingsPageState extends State<PlaybackSettingsPage> {
             AppLog.instance.trace(
               'lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState._getSkipRecommendation.closure#1.closure#4',
             );
-            return AlertDialog(
+            return XMAirDialog(
+              icon: const XMAirDialogBadge(icon: Icons.auto_fix_high_outlined),
               title: const Text('片头片尾建议'),
-              content: SingleChildScrollView(
-                child: Text(
-                  '跳过片头：${recommendation.skipIntroSeconds} 秒\n'
-                  '跳过片尾：${recommendation.skipOutroSeconds} 秒\n\n'
-                  '应用后会替换本专辑当前的片头和片尾设置。',
-                ),
+              content: Text(
+                '跳过片头：${recommendation.skipIntroSeconds} 秒\n'
+                '跳过片尾：${recommendation.skipOutroSeconds} 秒\n\n'
+                '应用后会替换本专辑当前的片头和片尾设置。',
               ),
               actions: [
                 TextButton(
@@ -1022,7 +1022,8 @@ class _PlaybackSettingsPageState extends State<PlaybackSettingsPage> {
           AppLog.instance.trace(
             "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState._sync.closure#1",
           );
-          return AlertDialog(
+          return XMAirDialog(
+            icon: const XMAirDialogBadge(icon: Icons.cloud_upload_outlined),
             title: const Text('上传收听进度？'),
             content: const Text('开启后会向当前账号上传在线播放和本地播放进度。'),
             actions: [

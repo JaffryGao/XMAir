@@ -8,6 +8,7 @@ import 'package:file_picker/file_picker.dart';
 
 import '../common/widgets/app_scrollbar.dart';
 import '../common/widgets/adaptive_text.dart';
+import '../common/widgets/xmair_dialog.dart';
 import '../services/app_runtime.dart';
 import '../services/app_log.dart';
 import '../services/account_service.dart';
@@ -112,10 +113,12 @@ Future<({String identity, bool polling})?> _chooseDownloadAccount(
           AppLog.instance.trace(
             "lib/pages/download_page.dart::_chooseDownloadAccount.closure#1.closure#1",
           );
-          return SimpleDialog(
+          return XMAirSimpleDialog(
+            icon: const XMAirDialogBadge(icon: Icons.download_rounded),
             title: const Text('下载账号'),
             children: [
               SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 10),
                 title: const Text('轮询'),
                 subtitle: const Text('请求失败时尝试下一个账号；扣时结果不明时停止'),
                 value: polling,
@@ -131,8 +134,11 @@ Future<({String identity, bool polling})?> _chooseDownloadAccount(
                   });
                 },
               ),
+              const SizedBox(height: 4),
               for (final id in accountIds)
-                SimpleDialogOption(
+                XMAirDialogOption(
+                  leading: const Icon(Icons.person_outline_rounded, size: 20),
+                  trailing: const Icon(Icons.chevron_right_rounded, size: 18),
                   onPressed: () {
                     AppLog.instance.trace(
                       "lib/pages/download_page.dart::_chooseDownloadAccount.closure#1.closure#1.closure#2",
@@ -144,7 +150,9 @@ Future<({String identity, bool polling})?> _chooseDownloadAccount(
                     '${id == primary ? ' · 主账号' : ''}',
                   ),
                 ),
-              SimpleDialogOption(
+              XMAirDialogOption(
+                leading: const Icon(Icons.public_rounded, size: 20),
+                trailing: const Icon(Icons.chevron_right_rounded, size: 18),
                 onPressed: () {
                   AppLog.instance.trace(
                     "lib/pages/download_page.dart::_chooseDownloadAccount.closure#1.closure#1.closure#3",
@@ -240,8 +248,11 @@ Future<bool> deleteDownloadedAudio(
       AppLog.instance.trace(
         "lib/pages/download_page.dart::deleteDownloadedAudio.closure#1",
       );
-      return AlertDialog(
-        scrollable: true,
+      return XMAirDialog(
+        icon: XMAirDialogBadge(
+          icon: Icons.delete_outline_rounded,
+          color: Theme.of(context).colorScheme.error,
+        ),
         title: const Text(
           '删除音频文件？',
           maxLines: 1,
@@ -403,21 +414,19 @@ Future<void> setAlbumAutoDownload(
       AppLog.instance.trace(
         "lib/pages/download_page.dart::setAlbumAutoDownload.closure#1",
       );
-      return AlertDialog(
-        scrollable: true,
+      return XMAirDialog(
+        icon: const XMAirDialogBadge(icon: Icons.autorenew_rounded),
         title: const Text(
           '自动下载新声音',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        content: SingleChildScrollView(
-          child: Text(
-            '${title.isEmpty ? "此专辑" : title}\n账号 $label\n\n'
-            '开启后，启动应用或打开专辑时检查更新，只下载开启后新增的声音，不补下已有集数。\n\n'
-            '始终使用此账号及正常下载规则。奖励内容会逐集预扣整首听时，未来新增声音不再逐次询问；'
-            '失败或取消不自动退回。余额不足、登录失效或扣时结果未知时停止，不切换账号或重试扣时。\n\n'
-            '可随时关闭；已加入的任务和扣时记录保留。',
-          ),
+        content: Text(
+          '${title.isEmpty ? "此专辑" : title}\n账号 $label\n\n'
+          '开启后，启动应用或打开专辑时检查更新，只下载开启后新增的声音，不补下已有集数。\n\n'
+          '始终使用此账号及正常下载规则。奖励内容会逐集预扣整首听时，未来新增声音不再逐次询问；'
+          '失败或取消不自动退回。余额不足、登录失效或扣时结果未知时停止，不切换账号或重试扣时。\n\n'
+          '可随时关闭；已加入的任务和扣时记录保留。',
         ),
         actions: [
           TextButton(
@@ -463,19 +472,18 @@ Future<bool> confirmDownloadBatch(
           AppLog.instance.trace(
             "lib/pages/download_page.dart::confirmDownloadBatch.closure#1",
           );
-          return AlertDialog(
-            scrollable: true,
+          return XMAirDialog(
+            maxWidth: 480,
+            icon: const XMAirDialogBadge(icon: Icons.download_rounded),
             title: Text(
               batch.albumId == null ? '下载 ${batch.items.length} 集' : '下载整个专辑',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            content: SizedBox(
-              width: 480,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                   if (batch.albumId != null) ...[
                     Text(
                       '共 ${batch.albumTotalCount ?? "未知"} 集，首批 ${batch.items.length} 集。'
@@ -526,7 +534,6 @@ Future<bool> confirmDownloadBatch(
                     ),
                 ],
               ),
-            ),
             actions: [
               TextButton(
                 onPressed: () {
@@ -902,19 +909,18 @@ class _DownloadPageState extends State<DownloadPage> {
             AppLog.instance.trace(
               "lib/pages/download_page.dart::_DownloadPageState._adjustProcessing.closure#1.closure#1",
             );
-            return AlertDialog(
+            return XMAirDialog(
+              maxWidth: 420,
+              icon: const XMAirDialogBadge(icon: Icons.tune_rounded),
               title: const Text(
                 '调整处理',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              content: SingleChildScrollView(
-                child: SizedBox(
-                  width: 380,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                       const Text('仅重跑处理，不重新取流或扣时。'),
                       DropdownButton<String>(
                         isExpanded: true,
@@ -1027,8 +1033,6 @@ class _DownloadPageState extends State<DownloadPage> {
                       ),
                     ],
                   ),
-                ),
-              ),
               actions: [
                 TextButton(
                   onPressed: () {
@@ -1075,8 +1079,8 @@ class _DownloadPageState extends State<DownloadPage> {
         AppLog.instance.trace(
           "lib/pages/download_page.dart::_DownloadPageState._reacquire.closure#1",
         );
-        return AlertDialog(
-          scrollable: true,
+        return XMAirDialog(
+          icon: const XMAirDialogBadge(icon: Icons.refresh_rounded),
           title: const Text(
             '重新获取音频？',
             maxLines: 1,
@@ -1121,8 +1125,8 @@ class _DownloadPageState extends State<DownloadPage> {
         AppLog.instance.trace(
           "lib/pages/download_page.dart::_DownloadPageState._relocate.closure#1",
         );
-        return AlertDialog(
-          scrollable: true,
+        return XMAirDialog(
+          icon: const XMAirDialogBadge(icon: Icons.folder_open_rounded),
           title: const Text(
             '更换目录',
             maxLines: 1,
@@ -1604,8 +1608,8 @@ class _DownloadPageState extends State<DownloadPage> {
         AppLog.instance.trace(
           'lib/pages/download_page.dart::_DownloadPageState._showAlbumJobDetails.closure#1',
         );
-        return AlertDialog(
-          scrollable: true,
+        return XMAirDialog(
+          icon: const XMAirDialogBadge(icon: Icons.info_outline_rounded),
           title: const Text('任务详情'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1790,8 +1794,11 @@ class _DownloadPageState extends State<DownloadPage> {
           AppLog.instance.trace(
             'lib/pages/download_page.dart::_DownloadPageState._confirmTaskRemoval.closure#2',
           );
-          return AlertDialog(
-            scrollable: true,
+          return XMAirDialog(
+            icon: XMAirDialogBadge(
+              icon: Icons.delete_outline_rounded,
+              color: Theme.of(context).colorScheme.error,
+            ),
             title: Text(
               task != null
                   ? '删除此任务？'
@@ -1885,8 +1892,8 @@ class _DownloadPageState extends State<DownloadPage> {
             AppLog.instance.trace(
               "lib/pages/download_page.dart::_DownloadPageState._open.closure#1",
             );
-            return AlertDialog(
-              scrollable: true,
+            return XMAirDialog(
+              icon: const XMAirDialogBadge(icon: Icons.folder_outlined),
               title: const Text(
                 '下载目录',
                 maxLines: 1,
@@ -2056,8 +2063,11 @@ class _DownloadPageState extends State<DownloadPage> {
             AppLog.instance.trace(
               "lib/pages/download_page.dart::_DownloadPageState._deleteSelectedAudio.closure#1.closure#4",
             );
-            return AlertDialog(
-              scrollable: true,
+            return XMAirDialog(
+              icon: XMAirDialogBadge(
+                icon: Icons.delete_outline_rounded,
+                color: Theme.of(context).colorScheme.error,
+              ),
               title: Text('删除 $count 条声音的音频？'),
               content: Text(
                 '共 ${groups.length} 个路径，预计释放 ${_bytes(estimatedBytes)}'

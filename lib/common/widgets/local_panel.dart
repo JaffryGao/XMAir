@@ -2,7 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import "../../services/app_log.dart";
+import '../../services/app_log.dart';
+import 'liquid_glass_surface.dart';
 
 /// Keeps short player tasks over the current page on both phones and desktops.
 Future<T?> showLocalPanel<T>({
@@ -30,44 +31,53 @@ Future<T?> showLocalPanel<T>({
     AppLog.instance.trace(
       "lib/common/widgets/local_panel.dart::showLocalPanel.frame",
     );
-    return Material(
-      color: Theme.of(context).colorScheme.surface,
-      clipBehavior: Clip.antiAlias,
-      borderRadius: BorderRadius.circular(20),
-      child: Column(
-        children: [
-          if (showHeader) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: Theme.of(context).textTheme.titleLarge,
+    return LiquidGlassSurface(
+      tone: GlassTone.elevated,
+      sigma: 24,
+      edge: GlassEdge.top,
+      borderRadius: BorderRadius.circular(24),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          children: [
+            if (showHeader) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 8, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: '收起$title',
-                    onPressed: () {
-                      AppLog.instance.trace(
-                        "lib/common/widgets/local_panel.dart::showLocalPanel.frame.closure#1",
-                      );
-                      Navigator.of(context).maybePop();
-                    },
-                    icon: Icon(
-                      MediaQuery.sizeOf(context).width >= 700
-                          ? Icons.close_rounded
-                          : Icons.keyboard_arrow_down_rounded,
+                    IconButton(
+                      tooltip: '收起$title',
+                      onPressed: () {
+                        AppLog.instance.trace(
+                          "lib/common/widgets/local_panel.dart::showLocalPanel.frame.closure#1",
+                        );
+                        Navigator.of(context).maybePop();
+                      },
+                      icon: Icon(
+                        MediaQuery.sizeOf(context).width >= 700
+                            ? Icons.close_rounded
+                            : Icons.keyboard_arrow_down_rounded,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            const Divider(height: 1),
+              Divider(
+                height: 1,
+                color: colors.onSurface.withValues(alpha: dark ? 0.08 : 0.06),
+              ),
+            ],
+            Expanded(child: builder(context)),
           ],
-          Expanded(child: builder(context)),
-        ],
+        ),
       ),
     );
   }
@@ -82,18 +92,11 @@ Future<T?> showLocalPanel<T>({
           "lib/common/widgets/local_panel.dart::showLocalPanel.closure#1",
         );
         return Dialog(
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
           alignment: Alignment.centerRight,
           insetPadding: const EdgeInsets.fromLTRB(24, 64, 20, 24),
-          elevation: 12,
-          shadowColor: colors.shadow.withValues(alpha: dark ? .28 : .12),
-          surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: BorderSide(
-              color: colors.outlineVariant.withValues(alpha: .55),
-            ),
-          ),
-          clipBehavior: Clip.antiAlias,
+          elevation: 0,
           constraints: BoxConstraints(maxWidth: width),
           child: SizedBox(width: width, height: height, child: frame(context)),
         );
@@ -104,7 +107,7 @@ Future<T?> showLocalPanel<T>({
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
-    backgroundColor: Theme.of(context).colorScheme.surface,
+    backgroundColor: Colors.transparent,
     sheetAnimationStyle: animationStyle,
     // Drag dismissal calls pop directly and bypasses forms' saving PopScopes.
     enableDrag: false,

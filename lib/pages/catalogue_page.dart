@@ -2060,49 +2060,59 @@ class _AlbumPageViewState extends State<AlbumPageView> {
           "lib/pages/catalogue_page.dart::_AlbumPageViewState._chooseRange.closure#1",
         );
         return Dialog(
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
           insetPadding: const EdgeInsets.symmetric(
             horizontal: 12,
             vertical: 80,
           ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 700),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
+            child: LiquidGlassSurface(
+              tone: GlassTone.elevated,
+              sigma: 24,
+              edge: GlassEdge.top,
+              borderRadius: BorderRadius.circular(26),
+              child: Material(
+                type: MaterialType.transparency,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Text(
-                        '共$total集',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
+                    Row(
+                      children: [
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Text(
+                            '共$total集',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                        IconButton(
+                          autofocus: true,
+                          tooltip: '关闭集数选择',
+                          onPressed: () {
+                            AppLog.instance.trace(
+                              "lib/pages/catalogue_page.dart::_AlbumPageViewState._chooseRange.closure#1.closure#1",
+                            );
+                            return Navigator.pop(context);
+                          },
+                          icon: const Icon(Icons.close),
+                        ),
+                      ],
                     ),
-                    IconButton(
-                      autofocus: true,
-                      tooltip: '关闭集数选择',
-                      onPressed: () {
-                        AppLog.instance.trace(
-                          "lib/pages/catalogue_page.dart::_AlbumPageViewState._chooseRange.closure#1.closure#1",
-                        );
-                        return Navigator.pop(context);
-                      },
-                      icon: const Icon(Icons.close),
-                    ),
-                  ],
-                ),
-                Flexible(
-                  child: GridView.builder(
-                    shrinkWrap: true,
-                    padding: const EdgeInsets.all(12),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 3,
-                      mainAxisSpacing: 12,
-                      crossAxisSpacing: 10,
-                      mainAxisExtent:
-                          MediaQuery.textScalerOf(context).scale(16) + 30,
-                    ),
-                    itemCount: (total + _pageSize - 1) ~/ _pageSize,
+                    Flexible(
+                      child: GridView.builder(
+                        shrinkWrap: true,
+                        padding: const EdgeInsets.all(12),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 3,
+                          mainAxisSpacing: 12,
+                          crossAxisSpacing: 10,
+                          mainAxisExtent:
+                              MediaQuery.textScalerOf(context).scale(16) + 30,
+                        ),
+                        itemCount: (total + _pageSize - 1) ~/ _pageSize,
                     itemBuilder: (context, index) {
                       AppLog.instance.trace(
                         "lib/pages/catalogue_page.dart::_AlbumPageViewState._chooseRange.closure#1.closure#2",
@@ -2146,6 +2156,8 @@ class _AlbumPageViewState extends State<AlbumPageView> {
                 ),
               ],
             ),
+          ),
+        ),
           ),
         );
       },

@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../services/android_platform.dart';
 import '../../services/app_log.dart';
 import '../../services/log_export.dart';
+import 'xmair_dialog.dart';
 
 /// Install on the navigator and rebuild the host when this observer changes.
 class LogUploadPromptObserver extends NavigatorObserver with ChangeNotifier {
@@ -415,7 +416,11 @@ class _LogUploadDialogState extends State<_LogUploadDialog> {
     );
     return PopScope(
       canPop: !_busy,
-      child: AlertDialog(
+      child: XMAirDialog(
+        icon: XMAirDialogBadge(
+          icon: Icons.error_outline_rounded,
+          color: Theme.of(context).colorScheme.error,
+        ),
         title: const Text('运行出错'),
         content: Column(
           mainAxisSize: MainAxisSize.min,

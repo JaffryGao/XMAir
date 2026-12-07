@@ -13,6 +13,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+
+import '../common/widgets/xmair_dialog.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pub_semver/pub_semver.dart';
@@ -254,7 +256,7 @@ class UpdateService extends ChangeNotifier {
     );
     return packageInfo == null
         ? '正在读取版本…'
-        : '${packageInfo!.version}${packageInfo!.buildNumber.isEmpty ? '' : '+${packageInfo!.buildNumber}'}';
+        : packageInfo!.version;
   }
 
   void _changed() {
@@ -736,39 +738,105 @@ class UpdateService extends ChangeNotifier {
             AppLog.instance.trace(
               'lib/services/update_service.dart::UpdateService.check.closure#1.closure#1',
             );
-            return AlertDialog(
-              title: const Text('发现新版本'),
-              content: SizedBox(
-                width: 440,
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        release.tag,
-                        style: Theme.of(dialogContext).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 8),
-                      Text('当前版本：$versionLabel'),
-                      const SizedBox(height: 16),
-                      SelectableText(
-                        release.notes.isEmpty ? '此版本未提供更新说明。' : release.notes,
-                      ),
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: () {
-                          AppLog.instance.trace(
-                            'lib/services/update_service.dart::UpdateService.check.closure#1.closure#1.closure#1',
-                          );
-                          Navigator.pop(dialogContext, _UpdateAction.page);
-                        },
-                        child: const Text('查看官方发布页'),
-                      ),
-                    ],
-                  ),
+            final theme = Theme.of(dialogContext);
+            final colors = theme.colorScheme;
+            final lines = release.notes
+                .split('\n')
+                .map((line) => line.trim())
+                .where(
+                  (line) =>
+                      line.isNotEmpty &&
+                      !line.startsWith('## ') &&
+                      !line.startsWith('# '),
+                )
+                .toList();
+            return XMAirDialog(
+              maxWidth: 460,
+              icon: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.asset(
+                  'assets/branding/xmair_icon.png',
+                  width: 40,
+                  height: 40,
+                  fit: BoxFit.cover,
                 ),
               ),
-              actions: [
+              title: Row(
+                children: [
+                  const Text('发现新版本'),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.primary.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      release.tag,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: colors.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              subtitle: Text('当前版本：$versionLabel'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (lines.isEmpty)
+                    const Text('此版本未提供更新说明。')
+                  else
+                    for (final line in lines)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 7, right: 8),
+                              child: Container(
+                                width: 5,
+                                height: 5,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: colors.primary,
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: SelectableText(
+                                line.replaceFirst(RegExp(r'^[-*]\s+'), ''),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  const SizedBox(height: 4),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      onPressed: () {
+                        AppLog.instance.trace(
+                          'lib/services/update_service.dart::UpdateService.check.closure#1.closure#1.closure#1',
+                        );
+                        Navigator.pop(dialogContext, _UpdateAction.page);
+                      },
+                      icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                      label: const Text('查看发布页'),
+                    ),
+                  ),
+                ],
+              ),
+              leadingActions: [
                 TextButton(
                   onPressed: () {
                     AppLog.instance.trace(
@@ -778,6 +846,8 @@ class UpdateService extends ChangeNotifier {
                   },
                   child: const Text('忽略此版本'),
                 ),
+              ],
+              actions: [
                 TextButton(
                   onPressed: () {
                     AppLog.instance.trace(
@@ -1061,32 +1131,46 @@ class _UpdateDownloadDialogState extends State<_UpdateDownloadDialog> {
     );
     return PopScope(
       canPop: false,
-      child: AlertDialog(
+      child: XMAirDialog(
+        maxWidth: 420,
+        icon: const XMAirDialogBadge(icon: Icons.system_update_rounded),
         title: Text('更新至 ${widget.release.tag}'),
-        content: SizedBox(
-          width: 400,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _error ??
-                    (_installing
-                        ? '正在打开系统安装器…'
-                        : _download != null
-                        ? (_handedOff ? _stage : '下载完成，点击安装')
-                        : _stage),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _error ??
+                  (_installing
+                      ? '正在打开系统安装器…'
+                      : _download != null
+                      ? (_handedOff ? _stage : '下载完成，点击安装')
+                      : _stage),
+              style: _error != null
+                  ? TextStyle(color: Theme.of(context).colorScheme.error)
+                  : null,
+            ),
+            if (_busy || _installing) ...[
+              const SizedBox(height: 16),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: LinearProgressIndicator(
+                  minHeight: 6,
+                  value: _installing ? null : _progress,
+                ),
               ),
-              if (_busy || _installing) ...[
-                const SizedBox(height: 16),
-                LinearProgressIndicator(value: _installing ? null : _progress),
-                if (_progress != null && !_installing) ...[
-                  const SizedBox(height: 8),
-                  Text('${(_progress! * 100).round()}%'),
-                ],
+              if (_progress != null && !_installing) ...[
+                const SizedBox(height: 8),
+                Text(
+                  '${(_progress! * 100).round()}%',
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ],
             ],
-          ),
+          ],
         ),
         actions: [
           TextButton(

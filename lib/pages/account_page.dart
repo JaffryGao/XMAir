@@ -10,6 +10,7 @@ import '../api/xmly_login.dart';
 import '../common/widgets/adaptive_text.dart';
 import '../common/widgets/confirmation_dialog.dart';
 import '../common/widgets/logged_network_image.dart';
+import '../common/widgets/xmair_dialog.dart';
 import '../api/xmly_rewards.dart';
 import '../models/xmly_models.dart';
 import '../services/account_service.dart';
@@ -1017,77 +1018,83 @@ class _CredentialDialogState extends State<_CredentialDialog> {
     );
     return PopScope(
       canPop: !_busy,
-      child: AlertDialog(
+      child: XMAirDialog(
+        maxWidth: 460,
+        icon: const XMAirDialogBadge(icon: Icons.key_rounded),
         title: Text(
           widget.recoveryIdentity == null ? 'Cookie 登录' : '恢复原账号登录',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        content: SizedBox(
-          width: 480,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: _cookie,
-                  enabled: !_busy,
-                  minLines: 4,
-                  maxLines: 8,
-                  keyboardType: TextInputType.multiline,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  smartDashesType: SmartDashesType.disabled,
-                  smartQuotesType: SmartQuotesType.disabled,
-                  enableIMEPersonalizedLearning: false,
-                  inputFormatters: [LengthLimitingTextInputFormatter(65536)],
-                  decoration: const InputDecoration(
-                    labelText: 'Cookie',
-                    hintText: '1&_token=UID&令牌; 1&_device=android&设备ID&3.4.10;',
-                    helperText: '可粘贴多行 Cookie 或请求头，自动提取登录字段',
-                    hintMaxLines: 2,
-                    helperMaxLines: 3,
-                    border: OutlineInputBorder(),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: _cookie,
+              enabled: !_busy,
+              minLines: 4,
+              maxLines: 8,
+              keyboardType: TextInputType.multiline,
+              autocorrect: false,
+              enableSuggestions: false,
+              smartDashesType: SmartDashesType.disabled,
+              smartQuotesType: SmartQuotesType.disabled,
+              enableIMEPersonalizedLearning: false,
+              inputFormatters: [LengthLimitingTextInputFormatter(65536)],
+              decoration: const InputDecoration(
+                labelText: 'Cookie',
+                hintText: '1&_token=UID&令牌; 1&_device=android&设备ID&3.4.10;',
+                helperText: '可粘贴多行 Cookie 或请求头，自动提取登录字段',
+                hintMaxLines: 2,
+                helperMaxLines: 3,
+              ),
+            ),
+            if (widget.recoveryIdentity != null)
+              const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: Text('使用原账号和原设备 ID。恢复后保留主账号选择；结果未知的扣时仍需核对。'),
+              )
+            else
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('设为主账号'),
+                value: _primary,
+                onChanged: _busy
+                    ? null
+                    : (value) {
+                        AppLog.instance.trace(
+                          "lib/pages/account_page.dart::_CredentialDialogState.build.closure#1",
+                        );
+                        setState(() {
+                          AppLog.instance.trace(
+                            "lib/pages/account_page.dart::_CredentialDialogState.build.closure#1.closure#1",
+                          );
+                          _primary = value!;
+                        });
+                      },
+              ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  _error!,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.error,
                   ),
                 ),
-                if (widget.recoveryIdentity != null)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 12),
-                    child: Text('使用原账号和原设备 ID。恢复后保留主账号选择；结果未知的扣时仍需核对。'),
-                  )
-                else
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('设为主账号'),
-                    value: _primary,
-                    onChanged: _busy
-                        ? null
-                        : (value) {
-                            AppLog.instance.trace(
-                              "lib/pages/account_page.dart::_CredentialDialogState.build.closure#1",
-                            );
-                            setState(() {
-                              AppLog.instance.trace(
-                                "lib/pages/account_page.dart::_CredentialDialogState.build.closure#1.closure#1",
-                              );
-                              _primary = value!;
-                            });
-                          },
-                  ),
-                if (_error != null)
-                  Text(
-                    _error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                if (_switchBlocked && widget.recoveryIdentity == null)
-                  const Text('仅添加新账号时，可取消勾选“设为主账号”后重试。'),
-                if (_busy) const LinearProgressIndicator(),
-              ],
-            ),
-          ),
+              ),
+            if (_switchBlocked && widget.recoveryIdentity == null)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Text('仅添加新账号时，可取消勾选“设为主账号”后重试。'),
+              ),
+            if (_busy)
+              const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: LinearProgressIndicator(),
+              ),
+          ],
         ),
         actions: [
           TextButton(
@@ -1373,103 +1380,119 @@ class _SmsLoginDialogState extends State<_SmsLoginDialog> {
 
         if (didPop) _invalidate();
       },
-      child: AlertDialog(
+      child: XMAirDialog(
+        maxWidth: 440,
+        icon: const XMAirDialogBadge(icon: Icons.sms_outlined),
         title: const Text('短信登录', maxLines: 1, overflow: TextOverflow.ellipsis),
-        content: SizedBox(
-          width: 440,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('先完成安全验证，再由你确认发送短信。登录后仍需核验极速版可用听时；失败不替换原账号。'),
-                const SizedBox(height: 16),
-                if (_candidate != null)
-                  const Text('短信验证已完成，可直接重试登录，无需重新发送短信。')
-                else ...[
-                  TextField(
-                    controller: _phone,
-                    enabled: !_busy && _challenge == null,
-                    onChanged: (_) {
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '先完成安全验证，再由你确认发送短信。登录后仍需核验极速版可用听时；失败不替换原账号。',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (_candidate != null)
+              const Text('短信验证已完成，可直接重试登录，无需重新发送短信。')
+            else ...[
+              TextField(
+                controller: _phone,
+                enabled: !_busy && _challenge == null,
+                onChanged: (_) {
+                  AppLog.instance.trace(
+                    "lib/pages/account_page.dart::_SmsLoginDialogState.build.closure#2",
+                  );
+                  setState(() {
+                    AppLog.instance.trace(
+                      "lib/pages/account_page.dart::_SmsLoginDialogState.build.closure#2.closure#1",
+                    );
+                  });
+                },
+                autocorrect: false,
+                enableSuggestions: false,
+                enableIMEPersonalizedLearning: false,
+                keyboardType: TextInputType.phone,
+                inputFormatters: [LengthLimitingTextInputFormatter(19)],
+                decoration: const InputDecoration(
+                  labelText: '手机号',
+                ),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: _busy || _cooldown > 0 ? null : _send,
+                child: Text(
+                  _cooldown > 0 ? '$_cooldown 秒后可重发' : '安全验证并发送短信',
+                ),
+              ),
+            ],
+            if (_challenge != null) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _code,
+                enabled: !_busy,
+                autocorrect: false,
+                enableSuggestions: false,
+                enableIMEPersonalizedLearning: false,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(8),
+                ],
+                decoration: const InputDecoration(
+                  labelText: '短信验证码',
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '验证码 10 分钟内有效，最多尝试 5 次。',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+            const SizedBox(height: 4),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('设为主账号'),
+              value: _primary,
+              onChanged: _busy
+                  ? null
+                  : (value) {
                       AppLog.instance.trace(
-                        "lib/pages/account_page.dart::_SmsLoginDialogState.build.closure#2",
+                        "lib/pages/account_page.dart::_SmsLoginDialogState.build.closure#3",
                       );
                       setState(() {
                         AppLog.instance.trace(
-                          "lib/pages/account_page.dart::_SmsLoginDialogState.build.closure#2.closure#1",
+                          "lib/pages/account_page.dart::_SmsLoginDialogState.build.closure#3.closure#1",
                         );
+                        _primary = value!;
                       });
                     },
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    enableIMEPersonalizedLearning: false,
-                    keyboardType: TextInputType.phone,
-                    inputFormatters: [LengthLimitingTextInputFormatter(19)],
-                    decoration: const InputDecoration(
-                      labelText: '手机号',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton(
-                    onPressed: _busy || _cooldown > 0 ? null : _send,
-                    child: Text(
-                      _cooldown > 0 ? '$_cooldown 秒后可重发' : '安全验证并发送短信',
-                    ),
-                  ),
-                ],
-                if (_challenge != null) ...[
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _code,
-                    enabled: !_busy,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    enableIMEPersonalizedLearning: false,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                      LengthLimitingTextInputFormatter(8),
-                    ],
-                    decoration: const InputDecoration(
-                      labelText: '短信验证码',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text('验证码 10 分钟内有效，最多尝试 5 次。'),
-                ],
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('设为主账号'),
-                  value: _primary,
-                  onChanged: _busy
-                      ? null
-                      : (value) {
-                          AppLog.instance.trace(
-                            "lib/pages/account_page.dart::_SmsLoginDialogState.build.closure#3",
-                          );
-                          setState(() {
-                            AppLog.instance.trace(
-                              "lib/pages/account_page.dart::_SmsLoginDialogState.build.closure#3.closure#1",
-                            );
-                            _primary = value!;
-                          });
-                        },
-                ),
-                if (_error != null)
-                  Text(
-                    _error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                if (_switchBlocked)
-                  const Text('仅添加新账号时，可取消勾选“设为主账号”后重试，无需重新发送短信。'),
-                if (_busy) const LinearProgressIndicator(),
-              ],
             ),
-          ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  _error!,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              ),
+            if (_switchBlocked)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Text('仅添加新账号时，可取消勾选“设为主账号”后重试，无需重新发送短信。'),
+              ),
+            if (_busy)
+              const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: LinearProgressIndicator(),
+              ),
+          ],
         ),
         actions: [
           TextButton(
