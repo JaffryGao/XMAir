@@ -319,7 +319,6 @@ class PlaybackSettingsPage extends StatefulWidget {
 class _PlaybackSettingsPageState extends State<PlaybackSettingsPage> {
   bool _busy = false;
   String? _error;
-  String? _historyResult;
   final Map<String, double> _drafts = {};
   final Map<String, String> _integerDrafts = {};
   int _integerDraftRevision = 0;
@@ -1011,32 +1010,6 @@ class _PlaybackSettingsPageState extends State<PlaybackSettingsPage> {
     );
   }
 
-  Widget _toggle(String key, String title, bool value) {
-    AppLog.instance.trace(
-      "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState._toggle",
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SwitchListTile(
-          key: ValueKey(key),
-          title: Text(title),
-          subtitle: Text(_source(key)),
-          value: value,
-          onChanged: _busy
-              ? null
-              : (value) {
-                  AppLog.instance.trace(
-                    "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState._toggle.closure#1",
-                  );
-                  _save(key, value);
-                },
-        ),
-        Padding(padding: const EdgeInsets.only(left: 16), child: _inherit(key)),
-      ],
-    );
-  }
-
   Future<void> _sync(bool value) async {
     AppLog.instance.trace(
       "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState._sync",
@@ -1080,155 +1053,6 @@ class _PlaybackSettingsPageState extends State<PlaybackSettingsPage> {
     await _save('syncHistory', value);
   }
 
-  Future<void> _retryHistory() {
-    AppLog.instance.trace(
-      "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState._retryHistory",
-    );
-    return AppLog.instance.runWithErrorScope(() async {
-      AppLog.instance.trace(
-        "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState._retryHistory.closure#1",
-      );
-
-      if (_busy) return;
-      setState(() {
-        AppLog.instance.trace(
-          "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState._retryHistory.closure#1.closure#1",
-        );
-
-        _busy = true;
-        _error = null;
-        _historyResult = null;
-      });
-      try {
-        await widget.runtime.player.retryHistory();
-        if (mounted)
-          setState(() {
-            AppLog.instance.trace(
-              "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState._retryHistory.closure#1.closure#2",
-            );
-            _historyResult = '历史同步完成';
-          });
-      } catch (error, stack) {
-        if (!(error is XmlyException &&
-                const {
-                  'history_unavailable',
-                  'history_interrupted',
-                  'history_unconfirmed',
-                  'login_required',
-                  'login_expired',
-                  'auth_required',
-                  'client_closed',
-                  'request_cancelled',
-                }.contains(error.code)) &&
-            !AppLog.instance.errorWasRecorded(error)) {
-          AppLog.instance.write(
-            AppLogLevel.error,
-            'settings',
-            'Retrying playback history failed',
-            error: error,
-            stackTrace: stack,
-            promptUser: true,
-          );
-        }
-        if (mounted) {
-          setState(() {
-            AppLog.instance.trace(
-              "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState._retryHistory.closure#1.closure#3",
-            );
-
-            final code = error is XmlyException ? error.code : null;
-            if (code != 'history_unavailable' &&
-                code != 'history_interrupted') {
-              _error = '历史同步失败，进度已保留';
-            }
-            _historyResult = switch (code) {
-              'history_unconfirmed' => '部分进度未获确认，请稍后手动重试',
-              'history_unavailable' => '请先登录并开启历史同步',
-              'history_interrupted' => '账号或同步设置已变更，请重新操作',
-              _ => null,
-            };
-          });
-        }
-      } finally {
-        if (mounted)
-          setState(() {
-            AppLog.instance.trace(
-              "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState._retryHistory.closure#1.closure#4",
-            );
-            _busy = false;
-          });
-      }
-    });
-  }
-
-  Future<void> _downloadOption(String key, bool value) {
-    AppLog.instance.trace(
-      "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState._downloadOption",
-    );
-    return AppLog.instance.runWithErrorScope(() async {
-      AppLog.instance.trace(
-        "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState._downloadOption.closure#1",
-      );
-
-      if (_busy) return;
-      setState(() {
-        AppLog.instance.trace(
-          "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState._downloadOption.closure#1.closure#1",
-        );
-
-        _busy = true;
-        _error = null;
-      });
-      try {
-        await widget.runtime.storage.transaction((state) {
-          AppLog.instance.trace(
-            "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState._downloadOption.closure#1.closure#2",
-          );
-
-          final download = (state['settings'] as Map).putIfAbsent(
-            'download',
-            () {
-              AppLog.instance.trace(
-                "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState._downloadOption.closure#1.closure#2.closure#1",
-              );
-              return <String, dynamic>{};
-            },
-          ) as Map;
-          download[key] = value;
-        });
-        widget.runtime.changed();
-      } catch (error, stack) {
-        if (!(error is StorageException &&
-                const {'too_large', 'secret_in_state'}.contains(error.code)) &&
-            !AppLog.instance.errorWasRecorded(error)) {
-          AppLog.instance.write(
-            AppLogLevel.error,
-            'settings',
-            'Saving playback download option failed',
-            error: error,
-            stackTrace: stack,
-            promptUser: true,
-          );
-        }
-        if (mounted)
-          setState(() {
-            AppLog.instance.trace(
-              "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState._downloadOption.closure#1.closure#3",
-            );
-            _error = '设置保存失败';
-          });
-      } finally {
-        if (mounted)
-          setState(() {
-            AppLog.instance.trace(
-              "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState._downloadOption.closure#1.closure#4",
-            );
-            _busy = false;
-          });
-      }
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     AppLog.instance.trace(
@@ -1251,7 +1075,6 @@ class _PlaybackSettingsPageState extends State<PlaybackSettingsPage> {
         } on FormatException catch (error) {
           return Center(child: Text('播放设置无效：${error.message}'));
         }
-        final download = _settings['download'] as Map? ?? const {};
         return SafeArea(
           top: false,
           child: Center(
@@ -1323,7 +1146,7 @@ class _PlaybackSettingsPageState extends State<PlaybackSettingsPage> {
                         },
                       ),
                     ]),
-                  _section('跳过与快进', [
+                  _section('跳过片头片尾', [
                     const Padding(
                       padding: EdgeInsets.symmetric(
                         horizontal: 16,
@@ -1370,22 +1193,6 @@ class _PlaybackSettingsPageState extends State<PlaybackSettingsPage> {
                           ),
                         ),
                     ],
-                    if (!widget.quick && !widget.skipOnly) ...[
-                      _number(
-                        'seekBackwardSeconds',
-                        '后退间隔',
-                        resolved.seekBackwardSeconds,
-                        1,
-                        300,
-                      ),
-                      _number(
-                        'seekForwardSeconds',
-                        '前进间隔',
-                        resolved.seekForwardSeconds,
-                        1,
-                        300,
-                      ),
-                    ],
                     if ((widget.albumId == null ||
                             widget.runtime.player.current?.albumId ==
                                 widget.albumId) &&
@@ -1404,126 +1211,24 @@ class _PlaybackSettingsPageState extends State<PlaybackSettingsPage> {
                         child: Text('本集较短，将完整播放。'),
                       ),
                   ], expandable: !widget.skipOnly),
-                  if (!widget.skipOnly)
-                    _section('播放方式', [
-                      _toggle('autoNext', '自动播放下一集', resolved.autoNext),
-                      if (!widget.quick)
-                        _toggle(
-                          'listenAndDownload',
-                          '默认边听边下',
-                          resolved.listenAndDownload,
-                        ),
-                      Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '播放顺序',
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              _source('loopMode'),
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                                  ),
-                            ),
-                            const SizedBox(height: 12),
-                            _PlaybackChoices<String>(
-                              key: const ValueKey('loopModeOptions'),
-                              options: const [
-                                ('off', '顺序播放'),
-                                ('single', '单集循环'),
-                                ('all', '列表循环'),
-                                ('shuffle', '随机播放'),
-                              ],
-                              selected: resolved.loopMode,
-                              onSelected: _busy
-                                  ? null
-                                  : (value) {
-                                      AppLog.instance.trace(
-                                        "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState.build.closure#1.closure#3",
-                                      );
-                                      _save('loopMode', value);
-                                    },
-                            ),
-                            _inherit('loopMode'),
-                          ],
-                        ),
-                      ),
-                    ]),
                   if (!widget.skipOnly) ...[
                     if (widget.quick)
                       ListTile(
                         title: const Text('完整播放设置'),
-                        subtitle: const Text('快进间隔、边听边下及其他偏好'),
+                        subtitle: const Text('云端进度同步与定时关闭偏好'),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: _busy ? null : widget.onOpenFullSettings,
                       )
                     else if (widget.albumId == null) ...[
                       _section(
-                        '高级设置',
+                        '同步与定时',
                         [
-                          _toggle(
-                            'disableLocalResume',
-                            '禁用本地恢复',
-                            resolved.disableLocalResume,
-                          ),
-                          _toggle(
-                            'disableCloudResume',
-                            '禁用云端恢复',
-                            resolved.disableCloudResume,
-                          ),
                           SwitchListTile(
                             key: const ValueKey('syncHistory'),
                             title: const Text('上传云端收听进度'),
-                            subtitle: const Text('仅控制上传，不影响云端恢复'),
+                            subtitle: const Text('自动将收听进度同步到云端历史'),
                             value: _global['syncHistory'] == true,
                             onChanged: _busy ? null : _sync,
-                          ),
-                          ListTile(
-                            title: const Text('重试进度上传'),
-                            subtitle: _historyResult == null
-                                ? null
-                                : Text(_historyResult!),
-                            trailing: const Icon(Icons.sync),
-                            onTap: _busy ? null : _retryHistory,
-                          ),
-                          SwitchListTile(
-                            title: const Text('暂停播放时也暂停当前下载'),
-                            value:
-                                download['pauseDownloadWithPlayback'] == true,
-                            onChanged: _busy
-                                ? null
-                                : (value) {
-                                    AppLog.instance.trace(
-                                      "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState.build.closure#1.closure#4",
-                                    );
-                                    _downloadOption(
-                                      'pauseDownloadWithPlayback',
-                                      value,
-                                    );
-                                  },
-                          ),
-                          SwitchListTile(
-                            title: const Text('定时结束后继续下载'),
-                            value:
-                                download['continueDownloadAfterSleep'] == true,
-                            onChanged: _busy
-                                ? null
-                                : (value) {
-                                    AppLog.instance.trace(
-                                      "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState.build.closure#1.closure#5",
-                                    );
-                                    _downloadOption(
-                                      'continueDownloadAfterSleep',
-                                      value,
-                                    );
-                                  },
                           ),
                           ListTile(
                             title: const Text('定时关闭偏好'),
@@ -1542,12 +1247,11 @@ class _PlaybackSettingsPageState extends State<PlaybackSettingsPage> {
                                   },
                           ),
                         ],
-                        expandable: true,
                       ),
                     ] else
                       ListTile(
                         title: const Text('全局播放设置'),
-                        subtitle: const Text('历史同步、下载与定时偏好'),
+                        subtitle: const Text('云端进度同步与定时偏好'),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: _busy
                             ? null

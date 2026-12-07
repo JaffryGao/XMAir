@@ -117,8 +117,8 @@ class HomeAlbumSection extends StatelessWidget {
             final titleHeight = (scaler.scale(16) * 1.4 * 2).ceilToDouble();
             final extent = section.isRanking
                 ? math.max(
-                    coverSize + 20,
-                    titleHeight + (scaler.scale(12) * 1.4).ceilToDouble() + 24,
+                    coverSize + 22,
+                    titleHeight + (scaler.scale(12) * 1.4).ceilToDouble() + 32,
                   )
                 : (showCover ? coverSize + 8 : 0) +
                       titleHeight +

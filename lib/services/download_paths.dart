@@ -41,7 +41,7 @@ class DownloadPaths {
   Future<void> checkRoot(
     String root, {
     int reserveBytes = 0,
-    int minimumFreeMiB = 512,
+    int minimumFreeMiB = 128,
   }) {
     AppLog.instance.trace(
       "lib/services/download_paths.dart::DownloadPaths.checkRoot",
@@ -63,7 +63,7 @@ class DownloadPaths {
               _maxPath) {
         throw const XmlyException('path_too_long', '下载目录过长，请选择较短的根目录');
       }
-      final minimumMiB = math.max(512, minimumFreeMiB);
+      final minimumMiB = math.max(128, minimumFreeMiB);
       if (reserveBytes < 0 ||
           minimumFreeMiB < 0 ||
           minimumMiB > 0x7fffffffffffffff ~/ _mib ||

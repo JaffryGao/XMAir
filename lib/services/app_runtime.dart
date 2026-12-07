@@ -257,7 +257,7 @@ class AppRuntime extends ChangeNotifier {
     final development = value is Map ? value : const {};
     AppLog.instance.level = AppLog.parseLevel(development['logLevel']);
     final prompt = development['promptLogUpload'];
-    AppLog.instance.promptLogUpload = prompt is bool ? prompt : true;
+    AppLog.instance.promptLogUpload = prompt is bool ? prompt : false;
   }
 
   XmlyClient get client {

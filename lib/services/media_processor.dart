@@ -340,7 +340,7 @@ class MediaProcessor {
     final copyOriginal =
         format == 'original' && !tagging && originalFormats.contains(extension);
     final download = xmlyMap(task.settings['download']);
-    final minimum = download['minimumFreeMiB'] ?? 512;
+    final minimum = download['minimumFreeMiB'] ?? 128;
     if (minimum is! int) throw const XmlyException('invalid_space', '可用空间设置无效');
     final sourceSize = await File(source).length();
     final total =

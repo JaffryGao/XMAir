@@ -3782,8 +3782,8 @@ class DownloadService {
           minimumFreeMiB: _option(
             settings ?? const {},
             'minimumFreeMiB',
-            512,
-            512,
+            128,
+            128,
             1048576,
           ),
         );

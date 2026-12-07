@@ -3020,7 +3020,7 @@ class _DownloadPageState extends State<DownloadPage> {
           length: 2,
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
+              constraints: const BoxConstraints(maxWidth: 960),
               child: Column(
                 children: [
                   const TabBar(
