@@ -1355,23 +1355,7 @@ class _DownloadPageState extends State<DownloadPage> {
           );
           return job.state != 'completed' && job.state != 'cancelled';
         });
-    final buttonStyle = OutlinedButton.styleFrom(
-      minimumSize: const Size(0, 34),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      visualDensity: VisualDensity.compact,
-      textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
-      side: BorderSide(
-        color: Theme.of(context).colorScheme.outlineVariant.withValues(
-          alpha: 0.45,
-        ),
-      ),
-    );
-    final textStyle = TextButton.styleFrom(
-      minimumSize: const Size(0, 34),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      visualDensity: VisualDensity.compact,
-      textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
-    );
+    final colors = Theme.of(context).colorScheme;
     return LayoutBuilder(
       builder: (context, constraints) {
         AppLog.instance.trace(
@@ -1386,13 +1370,19 @@ class _DownloadPageState extends State<DownloadPage> {
               child: SingleChildScrollView(
                 primary: false,
                 child: Padding(
-                  padding: EdgeInsets.all(compact ? 8 : 12),
+                  padding: EdgeInsets.fromLTRB(
+                    compact ? 8 : 16,
+                    12,
+                    compact ? 8 : 16,
+                    8,
+                  ),
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       TextField(
                         key: const ValueKey('downloadTaskSearch'),
                         decoration: const InputDecoration(
-                          hintText: '搜索任务',
+                          hintText: '搜索下载任务',
                           prefixIcon: Icon(Icons.search_rounded, size: 20),
                         ),
                         onChanged: (text) {
@@ -1407,128 +1397,182 @@ class _DownloadPageState extends State<DownloadPage> {
                           });
                         },
                       ),
-                      const SizedBox(height: 8),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            for (final (label, icon, action)
-                                in <
-                                  (String, IconData, Future<void> Function())
-                                >[
-                                  (
-                                    '暂停',
-                                    Icons.pause,
-                                    widget.runtime.pauseAllDownloads,
-                                  ),
-                                  ('继续', Icons.download, _service.resumeAll),
-                                  (
-                                    '取消',
-                                    Icons.cancel_outlined,
-                                    _confirmTaskRemoval,
-                                  ),
-                                ])
-                              OutlinedButton.icon(
-                                style: buttonStyle,
-                                onPressed:
-                                    _downloadActionsBlocked || !hasUnfinished
-                                    ? null
-                                    : () {
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (!_selectingTasks) ...[
+                            _actionPill(
+                              icon: Icons.pause_rounded,
+                              label: '暂停全部',
+                              onPressed:
+                                  _downloadActionsBlocked || !hasUnfinished
+                                  ? null
+                                  : () {
+                                      AppLog.instance.trace(
+                                        "lib/pages/download_page.dart::_DownloadPageState._taskList.closure#4.closure#2",
+                                      );
+                                      _run(widget.runtime.pauseAllDownloads);
+                                    },
+                            ),
+                            _actionPill(
+                              icon: Icons.play_arrow_rounded,
+                              label: '继续全部',
+                              onPressed:
+                                  _downloadActionsBlocked || !hasUnfinished
+                                  ? null
+                                  : () {
+                                      AppLog.instance.trace(
+                                        "lib/pages/download_page.dart::_DownloadPageState._taskList.closure#4.closure#2",
+                                      );
+                                      _run(_service.resumeAll);
+                                    },
+                            ),
+                            _actionPill(
+                              icon: Icons.close_rounded,
+                              label: '取消全部',
+                              destructive: true,
+                              onPressed:
+                                  _downloadActionsBlocked || !hasUnfinished
+                                  ? null
+                                  : () {
+                                      AppLog.instance.trace(
+                                        "lib/pages/download_page.dart::_DownloadPageState._taskList.closure#4.closure#2",
+                                      );
+                                      _run(_confirmTaskRemoval);
+                                    },
+                            ),
+                            _actionPill(
+                              icon: Icons.checklist_rounded,
+                              label: '多选任务',
+                              onPressed:
+                                  _downloadActionsBlocked || visible.isEmpty
+                                  ? null
+                                  : () {
+                                      AppLog.instance.trace(
+                                        "lib/pages/download_page.dart::_DownloadPageState._taskList.closure#4.closure#3",
+                                      );
+                                      setState(() {
                                         AppLog.instance.trace(
-                                          "lib/pages/download_page.dart::_DownloadPageState._taskList.closure#4.closure#2",
+                                          "lib/pages/download_page.dart::_DownloadPageState._taskList.closure#4.closure#3.closure#1",
                                         );
-                                        _run(action);
-                                      },
-                                icon: Icon(icon, size: 15),
-                                label: Text(label),
+                                        _selectingTasks = true;
+                                      });
+                                    },
+                            ),
+                          ] else ...[
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                                vertical: 7,
                               ),
-                            if (!_selectingTasks)
-                              TextButton.icon(
-                                style: textStyle,
-                                onPressed:
-                                    _downloadActionsBlocked || visible.isEmpty
-                                    ? null
-                                    : () {
-                                        AppLog.instance.trace(
-                                          "lib/pages/download_page.dart::_DownloadPageState._taskList.closure#4.closure#3",
-                                        );
-                                        setState(() {
-                                          AppLog.instance.trace(
-                                            "lib/pages/download_page.dart::_DownloadPageState._taskList.closure#4.closure#3.closure#1",
-                                          );
-                                          _selectingTasks = true;
-                                        });
-                                      },
-                                icon: const Icon(Icons.checklist),
-                                label: const Text('选择任务'),
-                              )
-                            else ...[
-                              Text('已选 ${_selectedTasks.length} 个任务'),
-                              TextButton(
-                                style: textStyle,
-                                onPressed:
-                                    _downloadActionsBlocked || visible.isEmpty
-                                    ? null
-                                    : () {
-                                        AppLog.instance.trace(
-                                          "lib/pages/download_page.dart::_DownloadPageState._taskList.closure#4.closure#4",
-                                        );
-                                        _selectTasks(visible);
-                                      },
-                                child: Text(
-                                  _taskFilter.isEmpty
-                                      ? '全选／取消全选'
-                                      : '搜索结果全选／取消全选',
+                              decoration: BoxDecoration(
+                                color: colors.primary.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                '已选 ${_selectedTasks.length} 项',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: colors.primary,
                                 ),
                               ),
-                              for (final (action, label) in [
-                                ('pause', '暂停所选'),
-                                ('resume', '继续所选'),
-                                ('delete', '删除所选任务'),
-                              ])
-                                OutlinedButton(
-                                  style: buttonStyle,
-                                  onPressed:
-                                      _downloadActionsBlocked ||
-                                          _selectedTasks.isEmpty
-                                      ? null
-                                      : () {
-                                          AppLog.instance.trace(
-                                            "lib/pages/download_page.dart::_DownloadPageState._taskList.closure#4.closure#5",
-                                          );
-                                          _run(() {
-                                            AppLog.instance.trace(
-                                              "lib/pages/download_page.dart::_DownloadPageState._taskList.closure#4.closure#5.closure#1",
-                                            );
-                                            return _taskBatch(action);
-                                          });
-                                        },
-                                  child: Text(label),
-                                ),
-                              TextButton(
-                                style: textStyle,
-                                onPressed: _downloadActionsBlocked
-                                    ? null
-                                    : () {
+                            ),
+                            _actionPill(
+                              icon: Icons.select_all_rounded,
+                              label: _taskFilter.isEmpty ? '全选/反选' : '全选结果',
+                              onPressed:
+                                  _downloadActionsBlocked || visible.isEmpty
+                                  ? null
+                                  : () {
+                                      AppLog.instance.trace(
+                                        "lib/pages/download_page.dart::_DownloadPageState._taskList.closure#4.closure#4",
+                                      );
+                                      _selectTasks(visible);
+                                    },
+                            ),
+                            _actionPill(
+                              icon: Icons.pause_rounded,
+                              label: '暂停',
+                              onPressed:
+                                  _downloadActionsBlocked ||
+                                      _selectedTasks.isEmpty
+                                  ? null
+                                  : () {
+                                      AppLog.instance.trace(
+                                        "lib/pages/download_page.dart::_DownloadPageState._taskList.closure#4.closure#5",
+                                      );
+                                      _run(() {
                                         AppLog.instance.trace(
-                                          "lib/pages/download_page.dart::_DownloadPageState._taskList.closure#4.closure#6",
+                                          "lib/pages/download_page.dart::_DownloadPageState._taskList.closure#4.closure#5.closure#1",
                                         );
-                                        setState(() {
-                                          AppLog.instance.trace(
-                                            "lib/pages/download_page.dart::_DownloadPageState._taskList.closure#4.closure#6.closure#1",
-                                          );
-                                          _selectingTasks = false;
-                                          _selectedTasks.clear();
-                                        });
-                                      },
-                                child: const Text('取消多选'),
-                              ),
-                            ],
+                                        return _taskBatch('pause');
+                                      });
+                                    },
+                            ),
+                            _actionPill(
+                              icon: Icons.play_arrow_rounded,
+                              label: '继续',
+                              onPressed:
+                                  _downloadActionsBlocked ||
+                                      _selectedTasks.isEmpty
+                                  ? null
+                                  : () {
+                                      AppLog.instance.trace(
+                                        "lib/pages/download_page.dart::_DownloadPageState._taskList.closure#4.closure#5",
+                                      );
+                                      _run(() {
+                                        AppLog.instance.trace(
+                                          "lib/pages/download_page.dart::_DownloadPageState._taskList.closure#4.closure#5.closure#1",
+                                        );
+                                        return _taskBatch('resume');
+                                      });
+                                    },
+                            ),
+                            _actionPill(
+                              icon: Icons.delete_outline_rounded,
+                              label: '删除',
+                              destructive: true,
+                              onPressed:
+                                  _downloadActionsBlocked ||
+                                      _selectedTasks.isEmpty
+                                  ? null
+                                  : () {
+                                      AppLog.instance.trace(
+                                        "lib/pages/download_page.dart::_DownloadPageState._taskList.closure#4.closure#5",
+                                      );
+                                      _run(() {
+                                        AppLog.instance.trace(
+                                          "lib/pages/download_page.dart::_DownloadPageState._taskList.closure#4.closure#5.closure#1",
+                                        );
+                                        return _taskBatch('delete');
+                                      });
+                                    },
+                            ),
+                            _actionPill(
+                              icon: Icons.check_rounded,
+                              label: '完成',
+                              active: true,
+                              onPressed: _downloadActionsBlocked
+                                  ? null
+                                  : () {
+                                      AppLog.instance.trace(
+                                        "lib/pages/download_page.dart::_DownloadPageState._taskList.closure#4.closure#6",
+                                      );
+                                      setState(() {
+                                        AppLog.instance.trace(
+                                          "lib/pages/download_page.dart::_DownloadPageState._taskList.closure#4.closure#6.closure#1",
+                                        );
+                                        _selectingTasks = false;
+                                        _selectedTasks.clear();
+                                      });
+                                    },
+                            ),
                           ],
-                        ),
+                        ],
                       ),
                       if (_taskFilter.isNotEmpty)
                         Text('匹配 ${visible.length} / 共 ${tasks.length} 个任务'),
@@ -2671,6 +2715,69 @@ class _DownloadPageState extends State<DownloadPage> {
     }).toList();
   }
 
+  Widget _actionPill({
+    required IconData icon,
+    required String label,
+    required VoidCallback? onPressed,
+    bool active = false,
+    bool destructive = false,
+    bool busy = false,
+  }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final enabled = onPressed != null;
+    final bg = !enabled
+        ? colors.onSurface.withValues(alpha: dark ? 0.04 : 0.03)
+        : destructive
+        ? colors.errorContainer.withValues(alpha: dark ? 0.45 : 0.72)
+        : active
+        ? colors.primaryContainer.withValues(alpha: dark ? 0.55 : 0.75)
+        : colors.onSurface.withValues(alpha: dark ? 0.08 : 0.05);
+    final fg = !enabled
+        ? colors.onSurface.withValues(alpha: 0.34)
+        : destructive
+        ? (dark ? colors.error : colors.onErrorContainer)
+        : active
+        ? colors.primary
+        : colors.onSurface;
+    return Material(
+      color: bg,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onPressed,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (busy)
+                SizedBox.square(
+                  dimension: 15,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: fg,
+                  ),
+                )
+              else
+                Icon(icon, size: 16, color: fg),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: fg,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _downloadedLibrary(List<DownloadTask> completed) {
     AppLog.instance.trace(
       "lib/pages/download_page.dart::_DownloadPageState._downloadedLibrary",
@@ -2688,6 +2795,7 @@ class _DownloadPageState extends State<DownloadPage> {
                 );
                 return _selectedDownloads.contains(task.id);
               }).length;
+    final colors = Theme.of(context).colorScheme;
     return LayoutBuilder(
       builder: (context, constraints) {
         AppLog.instance.trace(
@@ -2701,22 +2809,22 @@ class _DownloadPageState extends State<DownloadPage> {
               ),
               child: SingleChildScrollView(
                 primary: false,
-                child: Column(
-                  children: [
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        compact ? 8 : 16,
-                        12,
-                        compact ? 8 : 16,
-                        8,
-                      ),
-                      child: TextField(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    compact ? 8 : 16,
+                    12,
+                    compact ? 8 : 16,
+                    8,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TextField(
                         key: const ValueKey('downloadLibrarySearch'),
                         controller: _downloadQuery,
                         decoration: InputDecoration(
-                          labelText: '搜索已下载',
-                          hintText: '专辑、单集标题或集号',
-                          prefixIcon: const Icon(Icons.search),
+                          hintText: '搜索已下载专辑、单集或集号',
+                          prefixIcon: const Icon(Icons.search_rounded, size: 20),
                           suffixIcon: ValueListenableBuilder<TextEditingValue>(
                             valueListenable: _downloadQuery,
                             builder: (context, value, _) {
@@ -2727,7 +2835,7 @@ class _DownloadPageState extends State<DownloadPage> {
                                   ? const SizedBox.shrink()
                                   : IconButton(
                                       tooltip: '清除本地搜索',
-                                      icon: const Icon(Icons.clear),
+                                      icon: const Icon(Icons.close_rounded),
                                       onPressed: () {
                                         AppLog.instance.trace(
                                           "lib/pages/download_page.dart::_DownloadPageState._downloadedLibrary.closure#2.closure#1.closure#1",
@@ -2748,135 +2856,150 @@ class _DownloadPageState extends State<DownloadPage> {
                           _searchDownloads(text, immediately: true);
                         },
                       ),
-                    ),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        OutlinedButton.icon(
-                          onPressed:
-                              _refreshingAvailability ||
-                                  _deletingAudio ||
-                                  completed.isEmpty
-                              ? null
-                              : () {
-                                  AppLog.instance.trace(
-                                    "lib/pages/download_page.dart::_DownloadPageState._downloadedLibrary.closure#2.closure#3",
-                                  );
-                                  _run(_recheckAvailability);
-                                },
-                          icon: _refreshingAvailability
-                              ? const SizedBox.square(
-                                  dimension: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(Icons.refresh),
-                          label: Text(
-                            _refreshingAvailability ? '正在检查' : '刷新本地文件',
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          _actionPill(
+                            icon: Icons.refresh_rounded,
+                            label: _refreshingAvailability ? '正在检查' : '刷新文件',
+                            busy: _refreshingAvailability,
+                            onPressed:
+                                _refreshingAvailability ||
+                                    _deletingAudio ||
+                                    completed.isEmpty
+                                ? null
+                                : () {
+                                    AppLog.instance.trace(
+                                      "lib/pages/download_page.dart::_DownloadPageState._downloadedLibrary.closure#2.closure#3",
+                                    );
+                                    _run(_recheckAvailability);
+                                  },
+                          ),
+                          if (!_selectingDownloads)
+                            _actionPill(
+                              icon: Icons.checklist_rounded,
+                              label: '多选音频',
+                              onPressed: _deletingAudio || visible.isEmpty
+                                  ? null
+                                  : () {
+                                      AppLog.instance.trace(
+                                        "lib/pages/download_page.dart::_DownloadPageState._downloadedLibrary.closure#2.closure#4",
+                                      );
+                                      setState(() {
+                                        AppLog.instance.trace(
+                                          "lib/pages/download_page.dart::_DownloadPageState._downloadedLibrary.closure#2.closure#4.closure#1",
+                                        );
+                                        _selectingDownloads = true;
+                                      });
+                                    },
+                            )
+                          else ...[
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                                vertical: 7,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colors.primary.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                '已选 ${_selectedDownloads.length} 条'
+                                '${hiddenSelected > 0 ? "（含 $hiddenSelected 未显示）" : ""}',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: colors.primary,
+                                ),
+                              ),
+                            ),
+                            _actionPill(
+                              icon: Icons.select_all_rounded,
+                              label: query.isEmpty ? '全选/反选' : '全选结果',
+                              onPressed: _deletingAudio || visible.isEmpty
+                                  ? null
+                                  : () {
+                                      AppLog.instance.trace(
+                                        "lib/pages/download_page.dart::_DownloadPageState._downloadedLibrary.closure#2.closure#5",
+                                      );
+                                      _selectAudio(visible);
+                                    },
+                            ),
+                            _actionPill(
+                              icon: Icons.delete_outline_rounded,
+                              label: '删除音频',
+                              destructive: true,
+                              onPressed:
+                                  _deletingAudio || _selectedDownloads.isEmpty
+                                  ? null
+                                  : () {
+                                      AppLog.instance.trace(
+                                        "lib/pages/download_page.dart::_DownloadPageState._downloadedLibrary.closure#2.closure#6",
+                                      );
+                                      _run(_deleteSelectedAudio);
+                                    },
+                            ),
+                            _actionPill(
+                              icon: Icons.check_rounded,
+                              label: '完成',
+                              active: true,
+                              onPressed: _deletingAudio
+                                  ? null
+                                  : () {
+                                      AppLog.instance.trace(
+                                        "lib/pages/download_page.dart::_DownloadPageState._downloadedLibrary.closure#2.closure#7",
+                                      );
+                                      setState(() {
+                                        AppLog.instance.trace(
+                                          "lib/pages/download_page.dart::_DownloadPageState._downloadedLibrary.closure#2.closure#7.closure#1",
+                                        );
+                                        _selectingDownloads = false;
+                                        _selectedDownloads.clear();
+                                      });
+                                    },
+                            ),
+                          ],
+                        ],
+                      ),
+                      if (_deletingAudio) ...[
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(999),
+                          child: LinearProgressIndicator(
+                            value: _deletionTotal == 0
+                                ? null
+                                : _deletionDone / _deletionTotal,
                           ),
                         ),
-                        if (!_selectingDownloads)
-                          OutlinedButton.icon(
-                            onPressed: _deletingAudio || visible.isEmpty
-                                ? null
-                                : () {
-                                    AppLog.instance.trace(
-                                      "lib/pages/download_page.dart::_DownloadPageState._downloadedLibrary.closure#2.closure#4",
-                                    );
-                                    setState(() {
-                                      AppLog.instance.trace(
-                                        "lib/pages/download_page.dart::_DownloadPageState._downloadedLibrary.closure#2.closure#4.closure#1",
-                                      );
-                                      _selectingDownloads = true;
-                                    });
-                                  },
-                            icon: const Icon(Icons.checklist),
-                            label: const Text('多选音频'),
-                          )
-                        else ...[
-                          Text(
-                            '已选 ${_selectedDownloads.length} 条'
-                            '${hiddenSelected > 0 ? "（含 $hiddenSelected 条未显示）" : ""}',
+                        const SizedBox(height: 4),
+                        Text(
+                          _deletionTotal == 0
+                              ? '正在准备删除'
+                              : '正在处理 $_deletionDone / $_deletionTotal 个路径',
+                        ),
+                      ],
+                      if (query.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            '本地下载记录：匹配 ${visible.length} / 共 ${completed.length} 条',
                           ),
-                          TextButton(
-                            onPressed: _deletingAudio || visible.isEmpty
-                                ? null
-                                : () {
-                                    AppLog.instance.trace(
-                                      "lib/pages/download_page.dart::_DownloadPageState._downloadedLibrary.closure#2.closure#5",
-                                    );
-                                    _selectAudio(visible);
-                                  },
-                            child: Text(
-                              query.isEmpty ? '全选／取消全选' : '搜索结果全选／取消全选',
+                        ),
+                      if (query.isNotEmpty && _error != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            _error!,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
                             ),
                           ),
-                          FilledButton.icon(
-                            onPressed:
-                                _deletingAudio || _selectedDownloads.isEmpty
-                                ? null
-                                : () {
-                                    AppLog.instance.trace(
-                                      "lib/pages/download_page.dart::_DownloadPageState._downloadedLibrary.closure#2.closure#6",
-                                    );
-                                    _run(_deleteSelectedAudio);
-                                  },
-                            icon: const Icon(Icons.delete_outline),
-                            label: const Text('删除所选音频'),
-                          ),
-                          TextButton(
-                            onPressed: _deletingAudio
-                                ? null
-                                : () {
-                                    AppLog.instance.trace(
-                                      "lib/pages/download_page.dart::_DownloadPageState._downloadedLibrary.closure#2.closure#7",
-                                    );
-                                    setState(() {
-                                      AppLog.instance.trace(
-                                        "lib/pages/download_page.dart::_DownloadPageState._downloadedLibrary.closure#2.closure#7.closure#1",
-                                      );
-                                      _selectingDownloads = false;
-                                      _selectedDownloads.clear();
-                                    });
-                                  },
-                            child: const Text('取消多选'),
-                          ),
-                        ],
-                      ],
-                    ),
-                    if (_deletingAudio) ...[
-                      LinearProgressIndicator(
-                        value: _deletionTotal == 0
-                            ? null
-                            : _deletionDone / _deletionTotal,
-                      ),
-                      Text(
-                        _deletionTotal == 0
-                            ? '正在准备删除'
-                            : '正在处理 $_deletionDone / $_deletionTotal 个路径',
-                      ),
+                        ),
                     ],
-                    if (query.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                        child: Text(
-                          '本地下载记录：匹配 ${visible.length} / 共 ${completed.length} 条',
-                        ),
-                      ),
-                    if (query.isNotEmpty && _error != null)
-                      Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: Text(
-                          _error!,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                        ),
-                      ),
-                  ],
+                  ),
                 ),
               ),
             ),
