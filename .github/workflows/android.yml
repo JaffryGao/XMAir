@@ -57,14 +57,14 @@ jobs:
 
   signed:
     needs: native-tools
-    if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))) && vars.SENTRY_DSN != ''
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-24.04
     env:
       SENTRY_DSN: ${{ vars.SENTRY_DSN }}
       SENTRY_ORG: ${{ vars.SENTRY_ORG }}
       SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-      SENTRY_UPLOAD_SYMBOLS: 'true'
+      SENTRY_UPLOAD_SYMBOLS: ${{ vars.SENTRY_DSN != '' && secrets.SENTRY_AUTH_TOKEN != '' && 'true' || 'false' }}
       SENTRY_ENVIRONMENT: production
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -81,15 +81,6 @@ jobs:
           flutter-version: '3.47.9'
           channel: stable
           cache: true
-      - name: Require release configuration
-        run: |
-          set -euo pipefail
-          for name in SENTRY_DSN SENTRY_ORG SENTRY_PROJECT SENTRY_AUTH_TOKEN; do
-            if [[ -z "${!name}" ]]; then
-              echo "::error::Required release configuration $name is missing."
-              exit 1
-            fi
-          done
       - name: Check version and tag
         id: version
         env:
@@ -145,11 +136,16 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-        run: >-
-          flutter build apk --release --split-per-abi --no-pub
-          --dart-define=SENTRY_DSN="$SENTRY_DSN"
-          --dart-define=SENTRY_ENVIRONMENT="$SENTRY_ENVIRONMENT"
+        run: |
+          set -euo pipefail
+          sentry_args=()
+          if [[ -n "$SENTRY_DSN" ]]; then
+            sentry_args+=(--dart-define=SENTRY_DSN="$SENTRY_DSN" --dart-define=SENTRY_ENVIRONMENT="$SENTRY_ENVIRONMENT")
+          fi
+          flutter build apk --release --split-per-abi --no-pub "${sentry_args[@]}"
+          flutter build apk --release --no-pub "${sentry_args[@]}"
       - name: Upload Android debug symbols
+        if: ${{ vars.SENTRY_DSN != '' && secrets.SENTRY_AUTH_TOKEN != '' }}
         env:
           SENTRY_RELEASE: ${{ steps.version.outputs.release }}
           SENTRY_DIST: ${{ steps.version.outputs.dist }}
@@ -169,8 +165,12 @@ jobs:
           tools="$ANDROID_HOME/build-tools/36.0.0"
           expected=$(sha256sum "$RUNNER_TEMP/xmplus-release.der" | cut -d' ' -f1)
           mkdir -p release
-          for abi in armeabi-v7a arm64-v8a x86_64; do
-            apk="build/app/outputs/flutter-apk/app-$abi-release.apk"
+          for target in armeabi-v7a arm64-v8a x86_64 universal; do
+            if [[ "$target" == "universal" ]]; then
+              apk="build/app/outputs/flutter-apk/app-release.apk"
+            else
+              apk="build/app/outputs/flutter-apk/app-$target-release.apk"
+            fi
             test -s "$apk"
             "$tools/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/apk-cert.txt"
             actual=$(awk '/^Signer #1 certificate SHA-256 digest:/ {print tolower($NF)}' "$RUNNER_TEMP/apk-cert.txt")
@@ -178,7 +178,7 @@ jobs:
             package=$("$tools/aapt" dump badging "$apk" | grep '^package:')
             [[ "$package" == *"name='teikengstudio.xmplus'"* ]] || { echo '::error::Unexpected applicationId'; exit 1; }
             [[ "$package" == *"versionName='$APP_VERSION'"* ]] || { echo '::error::Unexpected APK version'; exit 1; }
-            cp "$apk" "release/XMAir-$APP_VERSION-android-$abi.apk"
+            cp "$apk" "release/XMAir-$APP_VERSION-android-$target.apk"
           done
           (cd release && sha256sum ./*.apk > SHA256SUMS)
       - name: Upload verified release APKs
@@ -193,7 +193,7 @@ jobs:
         run: rm -f "$RUNNER_TEMP/xmplus-release.jks" "$RUNNER_TEMP/xmplus-release.der" "$RUNNER_TEMP/apk-cert.txt"
 
   release:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.SENTRY_DSN != ''
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: [signed]
     runs-on: ubuntu-24.04
     permissions:
