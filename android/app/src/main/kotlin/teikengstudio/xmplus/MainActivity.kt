@@ -1,6 +1,8 @@
 package teikengstudio.xmplus
 
 import android.net.Uri
+import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import android.provider.DocumentsContract
 import android.content.ClipData
@@ -36,6 +38,39 @@ class MainActivity : AudioServiceActivity() {
         val warningPrefix: ByteArray
     ) {
         val cancelled = AtomicBoolean(false)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        requestHighestRefreshRate()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        requestHighestRefreshRate()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun requestHighestRefreshRate() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        val activeDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display
+        } else {
+            windowManager.defaultDisplay
+        } ?: return
+        val current = activeDisplay.mode ?: return
+        val best = activeDisplay.supportedModes
+            .filter {
+                it.physicalWidth == current.physicalWidth &&
+                    it.physicalHeight == current.physicalHeight
+            }
+            .maxByOrNull { it.refreshRate }
+            ?: return
+        if (best.modeId != window.attributes.preferredDisplayModeId) {
+            window.attributes = window.attributes.apply {
+                preferredDisplayModeId = best.modeId
+            }
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -90,7 +125,7 @@ class MainActivity : AudioServiceActivity() {
                             val file = requested.canonicalFile
                             val root = File(filesDir, "updates").canonicalFile
                             require(file.parentFile == root && file.isFile &&
-                                file.name.matches(Regex("XMPlus-[0-9]+\\.[0-9]+\\.[0-9]+-android-(arm64-v8a|armeabi-v7a|x86_64)\\.apk"))) {
+                                file.name.matches(Regex("XMAir-[0-9]+\\.[0-9]+\\.[0-9]+-android-(arm64-v8a|armeabi-v7a|x86_64)\\.apk"))) {
                                 "安装包无效，请重新下载"
                             }
                             if (packageManager.canRequestPackageInstalls()) {
@@ -142,6 +177,27 @@ class MainActivity : AudioServiceActivity() {
                     }
                 } catch (error: Exception) {
                     result.error("android_platform", error.message, null)
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "teikengstudio.xmplus/widget")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "update") {
+                    result.notImplemented()
+                } else {
+                    try {
+                        XMAirWidgetProvider.updatePlayback(
+                            this,
+                            call.argument<String>("title").orEmpty(),
+                            call.argument<String>("artist").orEmpty(),
+                            call.argument<Boolean>("playing") ?: false,
+                            call.argument<Number>("position")?.toInt() ?: 0,
+                            call.argument<Number>("duration")?.toInt() ?: 0,
+                            call.argument<String>("coverPath")
+                        )
+                        result.success(null)
+                    } catch (error: Exception) {
+                        result.error("widget_update", error.message, null)
+                    }
                 }
             }
         // Keep UI methods on the main queue; FUSE fallback copies can be large.

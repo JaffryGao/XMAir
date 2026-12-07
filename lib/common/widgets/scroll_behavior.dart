@@ -60,14 +60,6 @@ class CustomScrollBehavior extends MaterialScrollBehavior {
       "lib/common/widgets/scroll_behavior.dart::CustomScrollBehavior.buildOverscrollIndicator",
     );
 
-    if (getPlatform(context) == TargetPlatform.android &&
-        !MediaQuery.disableAnimationsOf(context)) {
-      return StretchingOverscrollIndicator(
-        axisDirection: details.direction,
-        clipBehavior: details.decorationClipBehavior ?? Clip.hardEdge,
-        child: child,
-      );
-    }
     return child;
   }
 

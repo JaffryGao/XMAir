@@ -116,11 +116,14 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
                       child: Row(
                         children: [
                           if (showBrand) ...[
-                            Image.asset(
-                              'assets/branding/xmplus.png',
-                              width: 26,
-                              height: 26,
-                              excludeFromSemantics: true,
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(7),
+                              child: Image.asset(
+                                'assets/branding/xmair_icon.png',
+                                width: 26,
+                                height: 26,
+                                fit: BoxFit.cover,
+                              ),
                             ),
                             const SizedBox(width: 12),
                           ],

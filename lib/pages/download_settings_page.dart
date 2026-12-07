@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
-import '../common/widgets/adaptive_text.dart';
+import '../common/widgets/liquid_glass_surface.dart';
 import '../services/app_runtime.dart';
 import '../services/app_log.dart';
 import '../services/android_background_service.dart';
@@ -445,54 +445,68 @@ class _DownloadSettingsPageState extends State<DownloadSettingsPage>
     AppLog.instance.trace(
       "lib/pages/download_settings_page.dart::_DownloadSettingsPageState._number",
     );
-    return TextFormField(
-      key: ValueKey(key),
-      initialValue: '${_settings[key] ?? fallback}',
-      keyboardType: TextInputType.number,
-      decoration: InputDecoration(
-        labelText: title,
-        helperText: '$minimum–$maximum',
-        errorMaxLines: 3,
-      ),
-      autovalidateMode: AutovalidateMode.onUserInteraction,
-      validator: (text) {
-        AppLog.instance.trace(
-          "lib/pages/download_settings_page.dart::_DownloadSettingsPageState._number.closure#1",
-        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 6),
+        TextFormField(
+          key: ValueKey(key),
+          initialValue: '${_settings[key] ?? fallback}',
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            hintText: '$minimum–$maximum',
+            helperText: '$minimum–$maximum',
+            errorMaxLines: 3,
+          ),
+          autovalidateMode: AutovalidateMode.onUserInteraction,
+          validator: (text) {
+            AppLog.instance.trace(
+              "lib/pages/download_settings_page.dart::_DownloadSettingsPageState._number.closure#1",
+            );
 
-        final value = int.tryParse(text ?? '');
-        return value == null || value < minimum || value > maximum
-            ? '请输入 $minimum–$maximum 的整数，当前输入尚未保存'
-            : null;
-      },
-      onChanged: (text) {
-        AppLog.instance.trace(
-          "lib/pages/download_settings_page.dart::_DownloadSettingsPageState._number.closure#2",
-        );
+            final value = int.tryParse(text ?? '');
+            return value == null || value < minimum || value > maximum
+                ? '请输入 $minimum–$maximum 的整数，当前输入尚未保存'
+                : null;
+          },
+          onChanged: (text) {
+            AppLog.instance.trace(
+              "lib/pages/download_settings_page.dart::_DownloadSettingsPageState._number.closure#2",
+            );
 
-        final value = int.tryParse(text);
-        _editText(
-          key,
-          value != null && value >= minimum && value <= maximum ? value : null,
-        );
-      },
-      onTapOutside: (_) {
-        AppLog.instance.trace(
-          "lib/pages/download_settings_page.dart::_DownloadSettingsPageState._number.closure#3",
-        );
+            final value = int.tryParse(text);
+            _editText(
+              key,
+              value != null && value >= minimum && value <= maximum
+                  ? value
+                  : null,
+            );
+          },
+          onTapOutside: (_) {
+            AppLog.instance.trace(
+              "lib/pages/download_settings_page.dart::_DownloadSettingsPageState._number.closure#3",
+            );
 
-        unawaited(_flushText());
-        FocusManager.instance.primaryFocus?.unfocus();
-      },
-      onFieldSubmitted: (text) {
-        AppLog.instance.trace(
-          "lib/pages/download_settings_page.dart::_DownloadSettingsPageState._number.closure#4",
-        );
+            unawaited(_flushText());
+            FocusManager.instance.primaryFocus?.unfocus();
+          },
+          onFieldSubmitted: (text) {
+            AppLog.instance.trace(
+              "lib/pages/download_settings_page.dart::_DownloadSettingsPageState._number.closure#4",
+            );
 
-        final value = int.tryParse(text);
-        if (value != null && value >= minimum && value <= maximum)
-          _set(key, value);
-      },
+            final value = int.tryParse(text);
+            if (value != null && value >= minimum && value <= maximum)
+              _set(key, value);
+          },
+        ),
+      ],
     );
   }
 
@@ -501,215 +515,317 @@ class _DownloadSettingsPageState extends State<DownloadSettingsPage>
     AppLog.instance.trace(
       "lib/pages/download_settings_page.dart::_DownloadSettingsPageState.build",
     );
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final horizontalPad = MediaQuery.sizeOf(context).width < 320 ? 10.0 : 16.0;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
         child: ListView(
-          padding: EdgeInsets.all(
-            MediaQuery.sizeOf(context).width < 320 ? 8 : 16,
+          padding: EdgeInsets.fromLTRB(
+            horizontalPad,
+            12,
+            horizontalPad,
+            bottomInset + 32,
           ),
           children: [
-            AdaptiveText('下载', style: Theme.of(context).textTheme.titleLarge),
-            const Text('有效输入会自动保存。'),
-            const SizedBox(height: 16),
-            if (_saving) const LinearProgressIndicator(),
+            if (_saving)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: LinearProgressIndicator(),
+              ),
             if (_error != null)
-              Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  _error!,
+                  style: TextStyle(color: colors.error),
+                ),
               ),
-            const Text('下载目录'),
-            const SizedBox(height: 8),
-            SelectableText(
-              _settings['rootDirectory'] as String? ?? '首次下载时使用系统下载目录',
-            ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                onPressed: _directory,
-                icon: const Icon(Icons.folder_open),
-                label: const Text('选择目录'),
-              ),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('按专辑建立文件夹'),
-              value: _settings['albumFolders'] as bool? ?? true,
-              onChanged: (value) {
-                AppLog.instance.trace(
-                  "lib/pages/download_settings_page.dart::_DownloadSettingsPageState.build.closure#1",
-                );
-                _set('albumFolders', value);
-              },
-            ),
-            _number('parallelism', '同时下载数量', 3, 1, 6),
-            const SizedBox(height: 16),
-            _number('retryLimit', '限流重试上限', 3, 0, 1000),
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
-              child: Text('限流后至少等待 5 分钟；0 表示不自动重试。'),
-            ),
-            _number('minimumFreeMiB', '最低剩余空间（MiB）', 512, 512, 1048576),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              initialValue: _settings['quality'] as String? ?? 'auto',
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: '音质'),
-              items: const [
-                DropdownMenuItem(value: 'auto', child: Text('自动（优先最高音质）')),
-                DropdownMenuItem(value: 'm4a_128', child: Text('M4A 128 kbps')),
-                DropdownMenuItem(value: 'm4a_64', child: Text('M4A 64 kbps')),
-                DropdownMenuItem(value: 'mp3_64', child: Text('MP3 64 kbps')),
-                DropdownMenuItem(value: 'mp3_32', child: Text('MP3 32 kbps')),
-                DropdownMenuItem(value: 'm4a_24', child: Text('M4A 24 kbps')),
-              ],
-              onChanged: (value) {
-                AppLog.instance.trace(
-                  "lib/pages/download_settings_page.dart::_DownloadSettingsPageState.build.closure#2",
-                );
+            LiquidGlassCard(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('存储与音质', style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 10),
+                  SelectableText(
+                    _settings['rootDirectory'] as String? ?? '首次下载时使用系统下载目录',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _directory,
+                    icon: const Icon(Icons.folder_open),
+                    label: const Text('选择目录'),
+                  ),
+                  const SizedBox(height: 12),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('按专辑建立文件夹'),
+                    value: _settings['albumFolders'] as bool? ?? true,
+                    onChanged: (value) {
+                      AppLog.instance.trace(
+                        "lib/pages/download_settings_page.dart::_DownloadSettingsPageState.build.closure#1",
+                      );
+                      _set('albumFolders', value);
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    '下载音质',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  DropdownButtonFormField<String>(
+                    initialValue: _settings['quality'] as String? ?? 'auto',
+                    isExpanded: true,
+                    items: const [
+                      DropdownMenuItem(value: 'auto', child: Text('自动（优先最高音质）')),
+                      DropdownMenuItem(
+                        value: 'm4a_128',
+                        child: Text('M4A 128 kbps'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'm4a_64',
+                        child: Text('M4A 64 kbps'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'mp3_64',
+                        child: Text('MP3 64 kbps'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'mp3_32',
+                        child: Text('MP3 32 kbps'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'm4a_24',
+                        child: Text('M4A 24 kbps'),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      AppLog.instance.trace(
+                        "lib/pages/download_settings_page.dart::_DownloadSettingsPageState.build.closure#2",
+                      );
 
-                if (value != null) _set('quality', value);
-              },
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              key: const ValueKey('filenamePattern'),
-              initialValue:
-                  _settings['filenamePattern'] as String? ??
-                  '{index} - {title} [{trackId}]',
-              decoration: const InputDecoration(
-                labelText: '文件名格式',
-                helperText: '{index} {title} {trackId} {album} {albumId}',
-                helperMaxLines: 2,
-                errorMaxLines: 3,
-              ),
-              autovalidateMode: AutovalidateMode.onUserInteraction,
-              validator: _filenameError,
-              onChanged: (value) {
-                AppLog.instance.trace(
-                  "lib/pages/download_settings_page.dart::_DownloadSettingsPageState.build.closure#3",
-                );
-                _editText(
-                  'filenamePattern',
-                  _filenameError(value) == null ? value : null,
-                );
-              },
-              onTapOutside: (_) {
-                AppLog.instance.trace(
-                  "lib/pages/download_settings_page.dart::_DownloadSettingsPageState.build.closure#4",
-                );
-
-                unawaited(_flushText());
-                FocusManager.instance.primaryFocus?.unfocus();
-              },
-              onFieldSubmitted: (value) {
-                AppLog.instance.trace(
-                  "lib/pages/download_settings_page.dart::_DownloadSettingsPageState.build.closure#5",
-                );
-
-                if (_filenameError(value) == null) {
-                  _set('filenamePattern', value);
-                }
-              },
-            ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              initialValue: _settings['conflict'] as String? ?? 'skip',
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: '同名文件'),
-              items: const [
-                DropdownMenuItem(value: 'skip', child: Text('校验后跳过')),
-                DropdownMenuItem(value: 'overwrite', child: Text('新文件完成后替换')),
-                DropdownMenuItem(value: 'number', child: Text('自动加编号')),
-              ],
-              onChanged: (value) {
-                AppLog.instance.trace(
-                  "lib/pages/download_settings_page.dart::_DownloadSettingsPageState.build.closure#6",
-                );
-
-                if (value != null) _set('conflict', value);
-              },
-            ),
-            const SizedBox(height: 16),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('暂停播放时同步暂停下载'),
-              value: _settings['pauseDownloadWithPlayback'] as bool? ?? false,
-              onChanged: (value) {
-                AppLog.instance.trace(
-                  "lib/pages/download_settings_page.dart::_DownloadSettingsPageState.build.closure#7",
-                );
-                _set('pauseDownloadWithPlayback', value);
-              },
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('定时结束后继续下载'),
-              value: _settings['continueDownloadAfterSleep'] as bool? ?? false,
-              onChanged: (value) {
-                AppLog.instance.trace(
-                  "lib/pages/download_settings_page.dart::_DownloadSettingsPageState.build.closure#8",
-                );
-                _set('continueDownloadAfterSleep', value);
-              },
-            ),
-            const Divider(),
-            const ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.link_off),
-              title: Text('播放地址缓存'),
-              subtitle: Text('清除所有账号及匿名播放地址，下次使用时重新获取；不删除已下载音频。'),
-            ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                onPressed: _clearingUrlCache ? null : _clearUrlCache,
-                icon: const Icon(Icons.delete_outline),
-                label: Text(_clearingUrlCache ? '正在清除…' : '清除所有 URL 缓存'),
+                      if (value != null) _set('quality', value);
+                    },
+                  ),
+                ],
               ),
             ),
-            if (Platform.isAndroid) ...[
-              const Divider(),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.battery_saver_outlined),
-                title: const Text('后台运行 / 电池优化'),
+            const SizedBox(height: 12),
+            LiquidGlassCard(
+              padding: EdgeInsets.zero,
+              child: ExpansionTile(
+                tilePadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                childrenPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                shape: const Border(),
+                collapsedShape: const Border(),
+                title: Text('高级设置', style: theme.textTheme.titleMedium),
                 subtitle: Text(
-                  _batteryExempt == null
-                      ? '正在读取系统状态…'
-                      : _batteryExempt!
-                      ? '已忽略电池优化。下载仍受系统后台启动限制和 Android 15+ 下载服务时限约束。'
-                      : '尚未忽略电池优化。下载时使用进度通知；系统仍可能限制后台运行。',
+                  '并发数、命名规则、缓存与后台权限',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
-                isThreeLine: true,
-              ),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton.icon(
-                  onPressed: _requestingBattery || _batteryExempt != false
-                      ? null
-                      : _requestBatteryExemption,
-                  icon: const Icon(Icons.open_in_new),
-                  label: Text(_batteryExempt == true ? '已获系统豁免' : '申请忽略电池优化'),
-                ),
-              ),
-              ValueListenableBuilder<String?>(
-                valueListenable: AndroidBackgroundService.error,
-                builder: (context, message, _) {
-                  AppLog.instance.trace(
-                    "lib/pages/download_settings_page.dart::_DownloadSettingsPageState.build.closure#9",
-                  );
-                  return message == null
-                      ? const SizedBox.shrink()
-                      : Text(
-                          message,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
+                children: [
+                  _number('parallelism', '同时下载数量', 3, 1, 6),
+                  const SizedBox(height: 14),
+                  _number('retryLimit', '限流重试上限', 3, 0, 1000),
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      '限流后至少等待 5 分钟；0 表示不自动重试。',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  _number('minimumFreeMiB', '最低剩余空间（MiB）', 512, 512, 1048576),
+                  const SizedBox(height: 16),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      '文件名格式',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  TextFormField(
+                    key: const ValueKey('filenamePattern'),
+                    initialValue:
+                        _settings['filenamePattern'] as String? ??
+                        '{index} - {title} [{trackId}]',
+                    decoration: const InputDecoration(
+                      hintText: '{index} - {title} [{trackId}]',
+                      helperText: '{index} {title} {trackId} {album} {albumId}',
+                      helperMaxLines: 2,
+                      errorMaxLines: 3,
+                    ),
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    validator: _filenameError,
+                    onChanged: (value) {
+                      AppLog.instance.trace(
+                        "lib/pages/download_settings_page.dart::_DownloadSettingsPageState.build.closure#3",
+                      );
+                      _editText(
+                        'filenamePattern',
+                        _filenameError(value) == null ? value : null,
+                      );
+                    },
+                    onTapOutside: (_) {
+                      AppLog.instance.trace(
+                        "lib/pages/download_settings_page.dart::_DownloadSettingsPageState.build.closure#4",
+                      );
+
+                      unawaited(_flushText());
+                      FocusManager.instance.primaryFocus?.unfocus();
+                    },
+                    onFieldSubmitted: (value) {
+                      AppLog.instance.trace(
+                        "lib/pages/download_settings_page.dart::_DownloadSettingsPageState.build.closure#5",
+                      );
+
+                      if (_filenameError(value) == null) {
+                        _set('filenamePattern', value);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      '同名文件处理',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  DropdownButtonFormField<String>(
+                    initialValue: _settings['conflict'] as String? ?? 'skip',
+                    isExpanded: true,
+                    items: const [
+                      DropdownMenuItem(value: 'skip', child: Text('校验后跳过')),
+                      DropdownMenuItem(
+                        value: 'overwrite',
+                        child: Text('新文件完成后替换'),
+                      ),
+                      DropdownMenuItem(value: 'number', child: Text('自动加编号')),
+                    ],
+                    onChanged: (value) {
+                      AppLog.instance.trace(
+                        "lib/pages/download_settings_page.dart::_DownloadSettingsPageState.build.closure#6",
+                      );
+
+                      if (value != null) _set('conflict', value);
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('暂停播放时同步暂停下载'),
+                    value:
+                        _settings['pauseDownloadWithPlayback'] as bool? ??
+                        false,
+                    onChanged: (value) {
+                      AppLog.instance.trace(
+                        "lib/pages/download_settings_page.dart::_DownloadSettingsPageState.build.closure#7",
+                      );
+                      _set('pauseDownloadWithPlayback', value);
+                    },
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('定时结束后继续下载'),
+                    value:
+                        _settings['continueDownloadAfterSleep'] as bool? ??
+                        false,
+                    onChanged: (value) {
+                      AppLog.instance.trace(
+                        "lib/pages/download_settings_page.dart::_DownloadSettingsPageState.build.closure#8",
+                      );
+                      _set('continueDownloadAfterSleep', value);
+                    },
+                  ),
+                  const Divider(height: 20),
+                  const ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.link_off),
+                    title: Text('播放地址缓存'),
+                    subtitle: Text('清除所有账号及匿名播放地址，下次使用时重新获取；不删除已下载音频。'),
+                  ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed: _clearingUrlCache ? null : _clearUrlCache,
+                      icon: const Icon(Icons.delete_outline),
+                      label: Text(_clearingUrlCache ? '正在清除…' : '清除所有 URL 缓存'),
+                    ),
+                  ),
+                  if (Platform.isAndroid) ...[
+                    const Divider(height: 24),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.battery_saver_outlined),
+                      title: const Text('后台运行 / 电池优化'),
+                      subtitle: Text(
+                        _batteryExempt == null
+                            ? '正在读取系统状态…'
+                            : _batteryExempt!
+                            ? '已忽略电池优化。下载仍受系统后台启动限制和 Android 15+ 下载服务时限约束。'
+                            : '尚未忽略电池优化。下载时使用进度通知；系统仍可能限制后台运行。',
+                      ),
+                      isThreeLine: true,
+                    ),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        onPressed: _requestingBattery || _batteryExempt != false
+                            ? null
+                            : _requestBatteryExemption,
+                        icon: const Icon(Icons.open_in_new),
+                        label: Text(
+                          _batteryExempt == true ? '已获系统豁免' : '申请忽略电池优化',
+                        ),
+                      ),
+                    ),
+                    ValueListenableBuilder<String?>(
+                      valueListenable: AndroidBackgroundService.error,
+                      builder: (context, message, _) {
+                        AppLog.instance.trace(
+                          "lib/pages/download_settings_page.dart::_DownloadSettingsPageState.build.closure#9",
                         );
-                },
+                        return message == null
+                            ? const SizedBox.shrink()
+                            : Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: Text(
+                                  message,
+                                  style: TextStyle(color: colors.error),
+                                ),
+                              );
+                      },
+                    ),
+                  ],
+                ],
               ),
-            ],
+            ),
           ],
         ),
       ),

@@ -3,9 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../api/xmly_experience.dart';
+import '../common/widgets/liquid_glass_surface.dart';
 import '../models/xmly_models.dart';
-import 'catalogue_page.dart';
-import "../services/app_log.dart";
+import '../services/app_log.dart';
 
 /// Uses the available width for albums while keeping each cover readable.
 class HomeAlbumSection extends StatelessWidget {
@@ -112,19 +112,19 @@ class HomeAlbumSection extends StatelessWidget {
             final cardWidth = (width - gap * (columns - 1)) / columns;
             final coverSize = section.isRanking
                 ? (width * .05).clamp(56.0, 64.0)
-                : cardWidth - 8;
+                : math.max(48.0, cardWidth - 16);
             // Paragraph heights round up; reserve the same whole logical pixels.
             final titleHeight = (scaler.scale(16) * 1.4 * 2).ceilToDouble();
             final extent = section.isRanking
                 ? math.max(
-                    coverSize + 16,
-                    titleHeight + (scaler.scale(12) * 1.4).ceilToDouble() + 20,
+                    coverSize + 20,
+                    titleHeight + (scaler.scale(12) * 1.4).ceilToDouble() + 24,
                   )
-                : (showCover ? coverSize + 6 : 0) +
+                : (showCover ? coverSize + 8 : 0) +
                       titleHeight +
                       (scaler.scale(14) * 1.4).ceilToDouble() +
                       (scaler.scale(12) * 1.4).ceilToDouble() +
-                      16;
+                      26;
             return SliverGrid.builder(
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: columns,
@@ -222,95 +222,93 @@ class _HomeAlbumCard extends StatelessWidget {
         '${_count(stats!.subscribeCount!)} 订阅',
       if (stats?.finished == true) '完结',
     ];
-    return Material(
-      color: ranking ? colors.surfaceContainerLow : Colors.transparent,
-      borderRadius: BorderRadius.circular(16),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        hoverColor: colors.primary.withValues(alpha: .045),
-        focusColor: colors.primary.withValues(alpha: .09),
-        highlightColor: colors.primary.withValues(alpha: .07),
-        child: Padding(
-          padding: EdgeInsets.all(ranking ? 8 : 4),
-          child: ranking
-              ? Row(
-                  children: [
-                    SizedBox(
-                      width: MediaQuery.textScalerOf(context).scale(22) * 1.5,
-                      child: Text(
-                        '$rank'.padLeft(2, '0'),
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w600,
-                          color: rank! <= 3
-                              ? colors.primary
-                              : colors.onSurfaceVariant.withValues(alpha: .65),
-                        ),
-                      ),
+    return LiquidGlassCard(
+      borderRadius: BorderRadius.circular(ranking ? 20 : 22),
+      padding: EdgeInsets.all(ranking ? 10 : 8),
+      onTap: onTap,
+      child: ranking
+          ? Row(
+              children: [
+                SizedBox(
+                  width: MediaQuery.textScalerOf(context).scale(22) * 1.5,
+                  child: Text(
+                    '$rank'.padLeft(2, '0'),
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w700,
+                      color: rank! <= 3
+                          ? colors.primary
+                          : colors.onSurfaceVariant.withValues(alpha: .65),
                     ),
-                    if (showCover) ...[
-                      CoverImage(uri: album.coverUrl, size: coverSize),
-                      const SizedBox(width: 8),
-                    ],
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                  ),
+                ),
+                if (showCover) ...[
+                  XMAirArtwork(
+                    url: album.coverUrl,
+                    size: coverSize,
+                    radius: 14,
+                    glowIntensity: 0.7,
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      title,
+                      const SizedBox(height: 4),
+                      Row(
                         children: [
-                          title,
-                          const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              Expanded(child: artist),
-                              if (stats?.score != null) ...[
-                                const SizedBox(width: 8),
-                                _score(context),
-                              ],
-                            ],
-                          ),
+                          Expanded(child: artist),
+                          if (stats?.score != null) ...[
+                            const SizedBox(width: 8),
+                            _score(context),
+                          ],
                         ],
                       ),
-                    ),
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (showCover) ...[
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: CoverImage(uri: album.coverUrl, size: coverSize),
-                      ),
-                      const SizedBox(height: 6),
                     ],
-                    SizedBox(height: titleHeight, child: title),
-                    const SizedBox(height: 4),
-                    artist,
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            details.join(' · '),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              height: 1.4,
-                              color: colors.onSurfaceVariant,
-                            ),
-                          ),
+                  ),
+                ),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (showCover) ...[
+                  XMAirArtwork(
+                    url: album.coverUrl,
+                    size: coverSize,
+                    radius: 16,
+                    glowIntensity: 0.85,
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                SizedBox(height: titleHeight, child: title),
+                const SizedBox(height: 4),
+                artist,
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        details.join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          height: 1.4,
+                          color: colors.onSurfaceVariant,
                         ),
-                        if (stats?.score != null) ...[
-                          const SizedBox(width: 8),
-                          _score(context),
-                        ],
-                      ],
+                      ),
                     ),
+                    if (stats?.score != null) ...[
+                      const SizedBox(width: 8),
+                      _score(context),
+                    ],
                   ],
                 ),
-        ),
-      ),
+              ],
+            ),
     );
   }
 

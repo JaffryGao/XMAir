@@ -23,17 +23,14 @@ import 'android_platform.dart';
 import 'app_log.dart';
 import 'http_log_attempt.dart';
 
-enum UpdateSource { automatic, github, xin }
-
 /// Stable release metadata; download resolution is deferred until user action.
 class UpdateRelease {
   UpdateRelease._(
     this.tag,
     this.version,
     this.notes,
-    this._assets, {
-    this._xinVersionId,
-  }) {
+    this._assets,
+  ) {
     AppLog.instance.trace("lib/services/update_service.dart::UpdateRelease._");
   }
 
@@ -41,7 +38,6 @@ class UpdateRelease {
   final Version version;
   final String notes;
   final List<_UpdateAsset> _assets;
-  final int? _xinVersionId;
 
   static Version parseVersion(String value) {
     AppLog.instance.trace(
@@ -90,8 +86,8 @@ class UpdateRelease {
         continue;
       final path = uri.pathSegments;
       if (path.length == 6 &&
-          path[0] == 'teikengstudio' &&
-          path[1].toLowerCase() == 'xmplus' &&
+          path[0] == 'JaffryGao' &&
+          path[1].toLowerCase() == 'xmair' &&
           path[2] == 'releases' &&
           path[3] == 'download' &&
           path[4] == tag &&
@@ -113,7 +109,7 @@ class UpdateRelease {
     AppLog.instance.trace(
       "lib/services/update_service.dart::UpdateRelease.page.get",
     );
-    return Uri.https('github.com', '/teikengstudio/XMPlus/releases/tag/$tag');
+    return Uri.https('github.com', '/JaffryGao/XMAir/releases/tag/$tag');
   }
 
   bool isNewerThan(String currentVersion) {
@@ -157,7 +153,7 @@ class UpdateRelease {
       _ => <String>[],
     };
     for (final suffix in suffixes) {
-      final name = 'XMPlus-$version-$suffix';
+      final name = 'XMAir-$version-$suffix';
       for (final asset in _assets) {
         if (asset.name == name) return asset.uri;
       }
@@ -208,6 +204,7 @@ class UpdateService extends ChangeNotifier {
       'lib/services/update_service.dart::UpdateService.new',
     );
     if (adapter != null) _http.httpClientAdapter = adapter;
+    unawaited(_removeLegacySource());
   }
 
   final AppStorage storage;
@@ -217,7 +214,7 @@ class UpdateService extends ChangeNotifier {
       connectTimeout: const Duration(seconds: 15),
       receiveTimeout: const Duration(seconds: 30),
       followRedirects: false,
-      headers: const {'Accept': 'application/json', 'User-Agent': 'XMPlus'},
+      headers: const {'Accept': 'application/json', 'User-Agent': 'XMAir'},
     ),
   );
   final _cancel = CancelToken();
@@ -241,17 +238,6 @@ class UpdateService extends ChangeNotifier {
       'lib/services/update_service.dart::UpdateService.autoCheck.get',
     );
     return _preferences['autoCheck'] != false;
-  }
-
-  UpdateSource get source {
-    AppLog.instance.trace(
-      'lib/services/update_service.dart::UpdateService.source.get',
-    );
-    return switch (_preferences['source']) {
-      'github' => UpdateSource.github,
-      'xin' => UpdateSource.xin,
-      _ => UpdateSource.automatic,
-    };
   }
 
   String? get ignoredVersion {
@@ -317,11 +303,25 @@ class UpdateService extends ChangeNotifier {
     await _save({'autoCheck': value});
   }
 
-  Future<void> setSource(UpdateSource value) async {
-    AppLog.instance.trace(
-      'lib/services/update_service.dart::UpdateService.setSource',
-    );
-    await _save({'source': value.name});
+  Future<void> _removeLegacySource() async {
+    final current = _preferences;
+    if (!current.containsKey('source')) return;
+    try {
+      await storage.transaction((state) {
+        final settings = state['settings'] as Map;
+        final updates = settings['updates'];
+        if (updates is Map) updates.remove('source');
+      });
+    } catch (failure, stack) {
+      _localFailure('Removing old update source setting failed', failure, stack);
+    }
+  }
+
+  Future<void> openReleasePage() async {
+    final uri = Uri.https('github.com', '/JaffryGao/XMAir/releases');
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+      throw const FormatException('无法打开 GitHub 发布页');
+    }
   }
 
   Future<void> clearIgnoredVersion() async {
@@ -363,7 +363,7 @@ class UpdateService extends ChangeNotifier {
     final suffix = tag == null ? 'latest' : 'tags/${Uri.encodeComponent(tag)}';
     try {
       final response = await _http.get<String>(
-        'https://api.github.com/repos/teikengstudio/XMPlus/releases/$suffix',
+        'https://api.github.com/repos/JaffryGao/XMAir/releases/$suffix',
         options: Options(responseType: ResponseType.plain),
         cancelToken: token ?? _cancel,
       );
@@ -391,88 +391,12 @@ class UpdateService extends ChangeNotifier {
     return value;
   }
 
-  Future<Map<String, dynamic>> _xinRequest(
-    String endpoint,
-    Map<String, dynamic> body,
-    CancelToken token,
-  ) async {
-    AppLog.instance.trace(
-      'lib/services/update_service.dart::UpdateService._xinRequest',
-    );
-    const secret = String.fromEnvironment('XIN_CLIENT_SECRET');
-    if (secret.isEmpty)
-      throw const FormatException('此构建未配置莘应用更新凭据，请使用 GitHub 更新源');
-    try {
-      final response = await _http.post<String>(
-        'https://xinappstore.qiumingsanyu.top/api/app/update/$endpoint',
-        // Use the documented JSON credential form accepted by the deployed API.
-        // Neither this body nor credential headers are written to diagnostics.
-        data: {
-          ...body,
-          'client_id': 'xin_e6856fd600973e1af5e7ee6b',
-          'client_secret': secret,
-        },
-        options: Options(responseType: ResponseType.plain),
-        cancelToken: token,
-      );
-      AppLog.instance.write(
-        AppLogLevel.info,
-        'update',
-        'Xin $endpoint response: ${response.statusCode}',
-        localOnly: true,
-      );
-      return _jsonObject(response.data);
-    } catch (failure, stack) {
-      _localFailure('Xin $endpoint request failed', failure, stack);
-      rethrow;
-    }
-  }
-
-  Future<UpdateRelease?> _xinLatest({CancelToken? token}) async {
-    AppLog.instance.trace(
-      'lib/services/update_service.dart::UpdateService._xinLatest',
-    );
-    final data = await _xinRequest('check', {
-      'identifier': 'teikengstudio.xmplus',
-    }, token ?? _cancel);
-    if (data['update_available'] == false) return null;
-    final latest = data['latest'];
-    if (data['update_available'] != true ||
-        latest is! Map ||
-        latest['version_name'] is! String ||
-        latest['version_id'] is! int) {
-      throw const FormatException('莘应用返回的版本数据无效');
-    }
-    final version = UpdateRelease.parseVersion(
-      latest['version_name'] as String,
-    );
-    if (version.isPreRelease) throw const FormatException('莘应用未返回稳定版本');
-    return UpdateRelease._(
-      'v$version',
-      version,
-      latest['changelog'] is String ? latest['changelog'] as String : '',
-      const [],
-      xinVersionId: latest['version_id'] as int,
-    );
-  }
-
   Future<UpdateRelease?> _latest() async {
     AppLog.instance.trace(
       'lib/services/update_service.dart::UpdateService._latest',
     );
-    final selected = source;
-    if (selected == UpdateSource.xin) return _xinLatest();
-    try {
-      final data = await _githubRelease();
-      return data == null ? null : UpdateRelease.fromJson(data);
-    } on DioException catch (failure) {
-      // Only failure to establish a connection triggers the automatic fallback.
-      // HTTP failures, TLS errors and response timeouts stay on the chosen source.
-      if (selected != UpdateSource.automatic ||
-          failure.type != DioExceptionType.connectionTimeout)
-        rethrow;
-      return _xinLatest();
-    }
+    final data = await _githubRelease();
+    return data == null ? null : UpdateRelease.fromJson(data);
   }
 
   Future<List<String>> _assetNames(UpdateRelease release) async {
@@ -484,28 +408,13 @@ class UpdateService extends ChangeNotifier {
       return [
         for (final abi in info.supportedAbis)
           if (const {'arm64-v8a', 'armeabi-v7a', 'x86_64'}.contains(abi))
-            'XMPlus-${release.version}-android-$abi.apk',
+            'XMAir-${release.version}-android-$abi.apk',
       ];
     }
     if (Platform.isWindows && Abi.current() == Abi.windowsX64) {
-      return ['XMPlus-${release.version}-windows-x64-setup.exe'];
+      return ['XMAir-${release.version}-windows-x64-setup.exe'];
     }
     throw const FormatException('当前平台不支持应用内安装，请查看官方发布页');
-  }
-
-  static Uri? _https(Object? value) {
-    AppLog.instance.trace(
-      'lib/services/update_service.dart::UpdateService._https',
-    );
-    if (value is! String) return null;
-    final uri = Uri.tryParse(value);
-    return uri != null &&
-            uri.scheme == 'https' &&
-            uri.host.isNotEmpty &&
-            uri.userInfo.isEmpty &&
-            !uri.hasFragment
-        ? uri
-        : null;
   }
 
   Future<(_UpdateAsset, Uri?)> _resolveAsset(
@@ -518,87 +427,6 @@ class UpdateService extends ChangeNotifier {
     );
     final assets = <_UpdateAsset>[...release._assets];
     Uri? sums;
-    if (release._xinVersionId != null) {
-      // Names already follow the device's supported ABI preference order.
-      final channel = names.isEmpty
-          ? null
-          : switch (names.first) {
-              final name when name.endsWith('-android-arm64-v8a.apk') =>
-                'default',
-              final name when name.endsWith('-android-armeabi-v7a.apk') =>
-                'android-armv7',
-              final name when name.endsWith('-android-x86_64.apk') =>
-                'android-x86_64',
-              final name when name.endsWith('-windows-x64-setup.exe') =>
-                'windows',
-              _ => null,
-            };
-      if (channel == null) throw const FormatException('当前设备不支持此渠道');
-      final response = await _xinRequest('download', {
-        'version_id': release._xinVersionId,
-        'channel': channel,
-      }, token);
-      final data = response['data'];
-      if (data is! Map || data['identifier'] != 'teikengstudio.xmplus') {
-        throw const FormatException('莘应用返回了其他应用或无效的下载信息');
-      }
-      final version = data['version'];
-      if (version is! Map ||
-          version['id'] != release._xinVersionId ||
-          version['version_name'] is! String ||
-          UpdateRelease.parseVersion(version['version_name'] as String) !=
-              release.version) {
-        throw const FormatException('莘应用下载版本与更新信息不一致');
-      }
-      final candidates = data['candidates'];
-      if (candidates is List) {
-        for (final candidate in candidates) {
-          if (candidate is! Map ||
-              !const {'direct', 'http'}.contains(candidate['type']))
-            continue;
-          final uri = _https(candidate['resolved']);
-          if (uri == null) continue;
-          final origin = candidate['uri'] is String
-              ? Uri.tryParse(candidate['uri'] as String)
-              : null;
-          final name = candidate['name'] is String
-              ? candidate['name'] as String
-              : origin != null && origin.pathSegments.isNotEmpty
-              ? origin.pathSegments.last
-              : uri.pathSegments.isNotEmpty
-              ? uri.pathSegments.last
-              : '';
-          assets.add(
-            _UpdateAsset(
-              name,
-              uri,
-              sha256: _UpdateAsset.parseDigest(
-                candidate['sha256'] ?? candidate['digest'],
-              ),
-              size: candidate['size'] is int ? candidate['size'] as int : null,
-            ),
-          );
-        }
-      }
-      final main = _https(data['main']);
-      if (main != null && main.pathSegments.isNotEmpty) {
-        assets.add(
-          _UpdateAsset(
-            main.pathSegments.last,
-            main,
-            sha256: _UpdateAsset.parseDigest(data['sha256'] ?? data['digest']),
-            size: data['size'] is int ? data['size'] as int : null,
-          ),
-        );
-      }
-      if (assets.isEmpty) {
-        throw FormatException(
-          data['need_parse'] == true
-              ? '莘应用下载暂不可用，请切换 GitHub 更新源'
-              : '当前设备不支持此渠道',
-        );
-      }
-    }
     for (final asset in assets) {
       if (asset.name == 'SHA256SUMS') sums = asset.uri;
     }
@@ -608,7 +436,7 @@ class UpdateService extends ChangeNotifier {
       }
     }
     throw FormatException(
-      release._xinVersionId != null ? '当前设备不支持此渠道' : '此版本没有适合当前设备的安装包，请查看官方发布页',
+      '此版本没有适合当前设备的安装包，请查看 GitHub 发布页',
     );
   }
 
@@ -622,16 +450,6 @@ class UpdateService extends ChangeNotifier {
       'lib/services/update_service.dart::UpdateService._checksum',
     );
     if (asset.sha256 != null) return asset.sha256!;
-    if (sums == null && release._xinVersionId != null) {
-      // Mirrored resources can omit hashes; bind them to the original release.
-      final data = await _githubRelease(tag: release.tag, token: token);
-      final github = UpdateRelease.fromJson(data!);
-      for (final original in github._assets) {
-        if (original.name == asset.name && original.sha256 != null)
-          return original.sha256!;
-        if (original.name == 'SHA256SUMS') sums = original.uri;
-      }
-    }
     if (sums == null) throw const FormatException('此版本缺少安装包校验信息，暂时无法安装');
     try {
       final response = await _http.get<String>(
@@ -684,7 +502,7 @@ class UpdateService extends ChangeNotifier {
       await for (final entity in directory.list(followLinks: false)) {
         if (entity is! File ||
             !RegExp(
-              r'^XMPlus-\d+\.\d+\.\d+(?:\+[0-9A-Za-z.-]+)?-(?:windows-x64-setup\.exe|android-(?:arm64-v8a|armeabi-v7a|x86_64)\.apk)(?:\.part)?$',
+              r'^XMAir-\d+\.\d+\.\d+(?:\+[0-9A-Za-z.-]+)?-(?:windows-x64-setup\.exe|android-(?:arm64-v8a|armeabi-v7a|x86_64)\.apk)(?:\.part)?$',
             ).hasMatch(p.basename(entity.path)))
           continue;
         final stat = await entity.stat();
@@ -796,24 +614,6 @@ class UpdateService extends ChangeNotifier {
     } catch (failure, stack) {
       if (!token.isCancelled && !_disposed)
         _localFailure('Downloading update failed', failure, stack);
-      if (!token.isCancelled &&
-          !_disposed &&
-          source == UpdateSource.automatic &&
-          release._xinVersionId == null &&
-          failure is DioException &&
-          failure.type == DioExceptionType.connectionTimeout) {
-        if (partial != null) {
-          await _deleteFile(partial);
-          partial = null;
-        }
-        progress('正在切换更新源…', null);
-        final mirror = await _xinLatest(token: token);
-        _checkCancelled(token);
-        if (mirror == null || mirror.version != release.version) {
-          throw const FormatException('莘应用暂未提供此版本，请稍后重试');
-        }
-        return await _download(mirror, token, progress);
-      }
       rethrow;
     } finally {
       if (partial != null) await _deleteFile(partial);

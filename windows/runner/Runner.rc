@@ -85,10 +85,10 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "XMPlus contributors" "\0"
-            VALUE "FileDescription", "XMPlus" "\0"
+            VALUE "FileDescription", "XMAir" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "XMPlus" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 XMPlus contributors." "\0"
+            VALUE "InternalName", "XMAir" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 XMAir contributors." "\0"
             VALUE "OriginalFilename", "XMPlus.exe" "\0"
             VALUE "ProductName", "XMPlus" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"

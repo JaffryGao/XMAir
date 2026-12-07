@@ -10,6 +10,7 @@ import '../api/xmly_history.dart';
 import '../common/widgets/adaptive_text.dart';
 import '../common/widgets/app_tab_button.dart';
 import '../common/widgets/confirmation_dialog.dart';
+import '../common/widgets/liquid_glass_surface.dart';
 import '../models/xmly_models.dart';
 import '../services/app_log.dart';
 import '../services/app_runtime.dart';
@@ -238,9 +239,12 @@ class ListeningPage extends StatefulWidget {
 }
 
 class _ListeningPageState extends State<ListeningPage>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
+  static const _defaultTabOrder = [2, 0, 1, 3, 4];
+  static const _tabLabels = ['听更新', '订阅', '历史', '收藏', '书签'];
   final _search = TextEditingController();
-  late final TabController _tabs;
+  late TabController _tabs;
+  List<int> _tabOrder = List.of(_defaultTabOrder);
   int _selectedTab = 0;
   Timer? _favoriteSearchTimer;
   bool _favoriteSearchPaused = false;
@@ -573,7 +577,8 @@ class _ListeningPageState extends State<ListeningPage>
     );
 
     super.initState();
-    _tabs = TabController(length: 5, vsync: this)
+    _tabOrder = _storedTabOrder();
+    _tabs = TabController(length: _tabOrder.length, vsync: this)
       ..addListener(_searchTabChanged);
     _syncSources();
     _accountKey = _currentKey;
@@ -581,6 +586,151 @@ class _ListeningPageState extends State<ListeningPage>
     _accountAvailable = _signedIn;
     _runtime.addListener(_runtimeChanged);
     _refresh();
+  }
+
+  List<int> _storedTabOrder() {
+    final settings = _runtime.storage.state['settings'] as Map;
+    final saved = settings['listeningTabOrder'];
+    if (saved is! List ||
+        saved.length != _defaultTabOrder.length ||
+        saved.any((value) => value is! int || value < 0 || value >= 5) ||
+        saved.toSet().length != 5) {
+      return List.of(_defaultTabOrder);
+    }
+    return saved.cast<int>();
+  }
+
+  int get _activeTabId => _tabOrder[_tabs.index];
+
+  Future<void> _editTabOrder() async {
+    final edited = List<int>.of(_tabOrder);
+    final result = await showModalBottomSheet<List<int>>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, refreshSheet) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '整理标签',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () =>
+                            refreshSheet(() => edited
+                              ..clear()
+                              ..addAll(_defaultTabOrder)),
+                        child: const Text('恢复默认'),
+                      ),
+                      TextButton(
+                        onPressed: () =>
+                            Navigator.pop(sheetContext, List<int>.of(edited)),
+                        child: const Text('完成'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  ReorderableListView.builder(
+                    shrinkWrap: true,
+                    buildDefaultDragHandles: false,
+                    itemCount: edited.length,
+                    onReorderItem: (oldIndex, newIndex) {
+                      refreshSheet(() {
+                        final item = edited.removeAt(oldIndex);
+                        edited.insert(newIndex, item);
+                      });
+                    },
+                    itemBuilder: (context, index) => ListTile(
+                      key: ValueKey('listeningTab-${edited[index]}'),
+                      leading: Icon(
+                        edited[index] == _activeTabId
+                            ? Icons.radio_button_checked
+                            : Icons.drag_handle,
+                        color: edited[index] == _activeTabId
+                            ? Theme.of(context).colorScheme.primary
+                            : null,
+                      ),
+                      title: Text(_tabLabels[edited[index]]),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: '向前移动',
+                            onPressed: index == 0
+                                ? null
+                                : () => refreshSheet(() {
+                                    final item = edited.removeAt(index);
+                                    edited.insert(index - 1, item);
+                                  }),
+                            icon: const Icon(Icons.keyboard_arrow_up_rounded),
+                          ),
+                          IconButton(
+                            tooltip: '向后移动',
+                            onPressed: index == edited.length - 1
+                                ? null
+                                : () => refreshSheet(() {
+                                    final item = edited.removeAt(index);
+                                    edited.insert(index + 1, item);
+                                  }),
+                            icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                          ),
+                          ReorderableDragStartListener(
+                            index: index,
+                            child: const Padding(
+                              padding: EdgeInsets.all(12),
+                              child: Icon(Icons.drag_handle),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    if (!mounted || result == null || result.length != 5) return;
+
+    final selectedId = _activeTabId;
+    final previousTabs = _tabs;
+    previousTabs.removeListener(_searchTabChanged);
+    setState(() {
+      _tabOrder = result;
+      _selectedTab = result.indexOf(selectedId);
+      _tabs = TabController(
+        length: result.length,
+        initialIndex: _selectedTab,
+        vsync: this,
+      )..addListener(_searchTabChanged);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => previousTabs.dispose());
+    try {
+      await _runtime.storage.transaction((state) {
+        final settings = state['settings'] as Map;
+        settings['listeningTabOrder'] = result;
+      });
+    } catch (error, stack) {
+      _recordListeningError('Saving listening tab order failed', error, stack);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('标签顺序保存失败，请重试')),
+        );
+      }
+    }
   }
 
   @override
@@ -946,7 +1096,7 @@ class _ListeningPageState extends State<ListeningPage>
     _favoriteSearchTimer?.cancel();
     if (!mounted ||
         !_signedIn ||
-        _tabs.index != 3 ||
+        _activeTabId != 3 ||
         _query.isEmpty ||
         _favoriteSearchPaused ||
         _busy[3] ||
@@ -959,7 +1109,7 @@ class _ListeningPageState extends State<ListeningPage>
       );
 
       if (mounted &&
-          _tabs.index == 3 &&
+          _activeTabId == 3 &&
           _query.isNotEmpty &&
           !_favoriteSearchPaused) {
         unawaited(_loadFavorites());
@@ -1442,6 +1592,8 @@ class _ListeningPageState extends State<ListeningPage>
       "lib/pages/listening_page.dart::_ListeningPageState._trackTile",
     );
 
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final compact = MediaQuery.sizeOf(context).width < 320;
     final epoch = _accountEpoch, key = _currentKey;
     final identity = accountIdentity ?? _runtime.player.libraryIdentity;
@@ -1449,125 +1601,176 @@ class _ListeningPageState extends State<ListeningPage>
     final progress = duration > 0
         ? (position / duration).clamp(0.0, 1.0).toDouble()
         : null;
-    return ListTile(
-      contentPadding: EdgeInsets.symmetric(
-        horizontal: compact ? 8 : 12,
-        vertical: 2,
-      ),
-      minTileHeight: 64,
-      minVerticalPadding: 4,
-      horizontalTitleGap: 12,
-      leading: compact ? null : CoverImage(uri: track.coverUrl, size: 48),
-      title: _itemTitle(track.title.isEmpty ? track.id : track.title),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (note.isNotEmpty)
-            Text(note, maxLines: 3, overflow: TextOverflow.ellipsis),
-          if (accountText.isNotEmpty) _accountCaption(accountText),
-          if (track.album.isNotEmpty) AdaptiveText(track.album),
-          AdaptiveText(
-            position > 0
-                ? '$positionLabel ${playbackTime(position)}${duration > 0 ? ' / ${playbackTime(duration)}' : ''}'
-                : playbackTime(duration),
-          ),
-          if (position > 0 && progress != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 2,
-                semanticsLabel: positionLabel,
+    return Padding(
+      padding: EdgeInsets.fromLTRB(compact ? 8 : 14, 0, compact ? 8 : 14, 10),
+      child: LiquidGlassCard(
+        borderRadius: BorderRadius.circular(20),
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 10 : 12,
+          vertical: 10,
+        ),
+        onTap: _acting || play == null
+            ? null
+            : () {
+                AppLog.instance.trace(
+                  "lib/pages/listening_page.dart::_ListeningPageState._trackTile.closure#1",
+                );
+
+                if (_active(epoch, key, identity)) play();
+              },
+        child: Row(
+          children: [
+            if (!compact) ...[
+              XMAirArtwork(
+                url: track.coverUrl,
+                size: 56,
+                radius: 14,
+                glowIntensity: 0.72,
+              ),
+              const SizedBox(width: 14),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _itemTitle(track.title.isEmpty ? track.id : track.title),
+                  const SizedBox(height: 3),
+                  if (note.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 2),
+                      child: Text(
+                        note,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  if (accountText.isNotEmpty) _accountCaption(accountText),
+                  if (track.album.isNotEmpty)
+                    AdaptiveText(
+                      track.album,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  const SizedBox(height: 2),
+                  AdaptiveText(
+                    position > 0
+                        ? '$positionLabel ${playbackTime(position)}${duration > 0 ? ' / ${playbackTime(duration)}' : ''}'
+                        : playbackTime(duration),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colors.primary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  if (position > 0 && progress != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(
+                          value: progress,
+                          minHeight: 3,
+                          backgroundColor: colors.onSurface.withValues(
+                            alpha: 0.08,
+                          ),
+                          semanticsLabel: positionLabel,
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
-        ],
-      ),
-      onTap: _acting || play == null
-          ? null
-          : () {
-              AppLog.instance.trace(
-                "lib/pages/listening_page.dart::_ListeningPageState._trackTile.closure#1",
-              );
+            const SizedBox(width: 4),
+            PopupMenuButton<String>(
+              tooltip: '声音操作',
+              enabled: !_acting,
+              onSelected: (value) {
+                AppLog.instance.trace(
+                  "lib/pages/listening_page.dart::_ListeningPageState._trackTile.closure#2",
+                );
 
-              if (_active(epoch, key, identity)) play();
-            },
-      trailing: PopupMenuButton<String>(
-        tooltip: '声音操作',
-        enabled: !_acting,
-        onSelected: (value) {
-          AppLog.instance.trace(
-            "lib/pages/listening_page.dart::_ListeningPageState._trackTile.closure#2",
-          );
-
-          if (!_active(epoch, key, identity)) return;
-          switch (value) {
-            case 'play':
-              play?.call();
-              break;
-            case 'queue':
-              _act(() {
+                if (!_active(epoch, key, identity)) return;
+                switch (value) {
+                  case 'play':
+                    play?.call();
+                    break;
+                  case 'queue':
+                    _act(() {
+                      AppLog.instance.trace(
+                        "lib/pages/listening_page.dart::_ListeningPageState._trackTile.closure#2.closure#1",
+                      );
+                      return _runtime.player.addToQueue(
+                        track,
+                        accountIdentity: accountIdentity,
+                      );
+                    });
+                    break;
+                  case 'next':
+                    _act(() {
+                      AppLog.instance.trace(
+                        "lib/pages/listening_page.dart::_ListeningPageState._trackTile.closure#2.closure#2",
+                      );
+                      return _runtime.player.playNext(
+                        track,
+                        accountIdentity: accountIdentity,
+                      );
+                    });
+                    break;
+                  case 'download':
+                    _act(() {
+                      AppLog.instance.trace(
+                        "lib/pages/listening_page.dart::_ListeningPageState._trackTile.closure#2.closure#3",
+                      );
+                      return requestDownloads(context, _runtime, [
+                        track,
+                      ], accountIdentity: accountIdentity);
+                    });
+                    break;
+                  case 'album':
+                    _openAlbum(
+                      track.albumId,
+                      accountIdentity: accountIdentity,
+                    );
+                    break;
+                  case 'remove':
+                    remove?.call();
+                    break;
+                  case 'note':
+                    editNote?.call();
+                    break;
+                }
+              },
+              itemBuilder: (_) {
                 AppLog.instance.trace(
-                  "lib/pages/listening_page.dart::_ListeningPageState._trackTile.closure#2.closure#1",
+                  "lib/pages/listening_page.dart::_ListeningPageState._trackTile.closure#3",
                 );
-                return _runtime.player.addToQueue(
-                  track,
-                  accountIdentity: accountIdentity,
-                );
-              });
-              break;
-            case 'next':
-              _act(() {
-                AppLog.instance.trace(
-                  "lib/pages/listening_page.dart::_ListeningPageState._trackTile.closure#2.closure#2",
-                );
-                return _runtime.player.playNext(
-                  track,
-                  accountIdentity: accountIdentity,
-                );
-              });
-              break;
-            case 'download':
-              _act(() {
-                AppLog.instance.trace(
-                  "lib/pages/listening_page.dart::_ListeningPageState._trackTile.closure#2.closure#3",
-                );
-                return requestDownloads(context, _runtime, [
-                  track,
-                ], accountIdentity: accountIdentity);
-              });
-              break;
-            case 'album':
-              _openAlbum(track.albumId, accountIdentity: accountIdentity);
-              break;
-            case 'remove':
-              remove?.call();
-              break;
-            case 'note':
-              editNote?.call();
-              break;
-          }
-        },
-        itemBuilder: (_) {
-          AppLog.instance.trace(
-            "lib/pages/listening_page.dart::_ListeningPageState._trackTile.closure#3",
-          );
-          return [
-            if (play != null)
-              const PopupMenuItem(value: 'play', child: Text('播放')),
-            const PopupMenuItem(value: 'queue', child: Text('加入播放队列')),
-            const PopupMenuItem(value: 'next', child: Text('下一集播放')),
-            const PopupMenuItem(value: 'download', child: Text('下载')),
-            if (track.albumId.isNotEmpty)
-              const PopupMenuItem(value: 'album', child: Text('查看专辑')),
-            if (editNote != null)
-              PopupMenuItem(
-                value: 'note',
-                child: Text(note.isEmpty ? '添加备注' : '编辑备注'),
-              ),
-            if (remove != null)
-              PopupMenuItem(value: 'remove', child: Text(removeLabel ?? '移除')),
-          ];
-        },
+                return [
+                  if (play != null)
+                    const PopupMenuItem(value: 'play', child: Text('播放')),
+                  const PopupMenuItem(value: 'queue', child: Text('加入播放队列')),
+                  const PopupMenuItem(value: 'next', child: Text('下一集播放')),
+                  const PopupMenuItem(value: 'download', child: Text('下载')),
+                  if (track.albumId.isNotEmpty)
+                    const PopupMenuItem(value: 'album', child: Text('查看专辑')),
+                  if (editNote != null)
+                    PopupMenuItem(
+                      value: 'note',
+                      child: Text(note.isEmpty ? '添加备注' : '编辑备注'),
+                    ),
+                  if (remove != null)
+                    PopupMenuItem(
+                      value: 'remove',
+                      child: Text(removeLabel ?? '移除'),
+                    ),
+                ];
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1823,94 +2026,127 @@ class _ListeningPageState extends State<ListeningPage>
         final owners = _owners(1, row.album.id);
         final identity = owners.first.identity;
         final accountText = _ownerLabel(owners);
-        return ListTile(
-          key: ValueKey('subscription-${row.album.id}'),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 4,
+        final compact = MediaQuery.sizeOf(context).width < 320;
+        final theme = Theme.of(context);
+        final colors = theme.colorScheme;
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            compact ? 8 : 14,
+            0,
+            compact ? 8 : 14,
+            10,
           ),
-          leading: MediaQuery.sizeOf(context).width < 320
-              ? null
-              : CoverImage(uri: row.album.coverUrl, size: 48),
-          title: _itemTitle(row.album.title),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                row.latestTitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              if (accountText.isNotEmpty) _accountCaption(accountText),
-            ],
-          ),
-          trailing: PopupMenuButton<String>(
-            tooltip: '更多',
-            enabled: !_acting,
-            icon: row.unreadCount > 0
-                ? Badge(
-                    label: Text('${row.unreadCount}'),
-                    child: const Icon(Icons.more_vert),
-                  )
-                : const Icon(Icons.more_vert),
-            onSelected: (value) async {
+          child: LiquidGlassCard(
+            key: ValueKey('subscription-${row.album.id}'),
+            borderRadius: BorderRadius.circular(20),
+            padding: EdgeInsets.symmetric(
+              horizontal: compact ? 10 : 12,
+              vertical: 10,
+            ),
+            onTap: () {
               AppLog.instance.trace(
-                "lib/pages/listening_page.dart::_ListeningPageState._subscriptionsTab.closure#3.closure#1",
+                "lib/pages/listening_page.dart::_ListeningPageState._subscriptionsTab.closure#3.closure#3",
               );
 
-              if (!_active(epoch, key, identity)) return;
-              if (value == 'album') {
+              if (_active(epoch, key, identity))
                 _openAlbum(row.album.id, accountIdentity: identity);
-                return;
-              }
-              final owner = value.substring('unsubscribe:'.length);
-              if (await showConfirmationDialog(
-                    context,
-                    Text('从${_accountLabel(owner)}取消订阅此专辑？'),
-                  ) &&
-                  _active(epoch, key, owner)) {
-                await _act(() {
-                  AppLog.instance.trace(
-                    "lib/pages/listening_page.dart::_ListeningPageState._subscriptionsTab.closure#3.closure#1.closure#1",
-                  );
-
-                  return _changeLibrary(owner, (api) {
+            },
+            child: Row(
+              children: [
+                if (!compact) ...[
+                  XMAirArtwork(
+                    url: row.album.coverUrl,
+                    size: 56,
+                    radius: 14,
+                    glowIntensity: 0.72,
+                  ),
+                  const SizedBox(width: 14),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _itemTitle(row.album.title),
+                      const SizedBox(height: 3),
+                      Text(
+                        row.latestTitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                      if (accountText.isNotEmpty) _accountCaption(accountText),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 4),
+                PopupMenuButton<String>(
+                  tooltip: '更多',
+                  enabled: !_acting,
+                  icon: row.unreadCount > 0
+                      ? Badge(
+                          label: Text('${row.unreadCount}'),
+                          child: const Icon(Icons.more_vert),
+                        )
+                      : const Icon(Icons.more_vert),
+                  onSelected: (value) async {
                     AppLog.instance.trace(
-                      "lib/pages/listening_page.dart::_ListeningPageState._subscriptionsTab.closure#3.closure#1.closure#1.closure#1",
+                      "lib/pages/listening_page.dart::_ListeningPageState._subscriptionsTab.closure#3.closure#1",
                     );
 
-                    return api.setSubscribed(row.album.id, subscribed: false);
-                  });
-                });
-              }
-            },
-            itemBuilder: (_) {
-              AppLog.instance.trace(
-                "lib/pages/listening_page.dart::_ListeningPageState._subscriptionsTab.closure#3.closure#2",
-              );
+                    if (!_active(epoch, key, identity)) return;
+                    if (value == 'album') {
+                      _openAlbum(row.album.id, accountIdentity: identity);
+                      return;
+                    }
+                    final owner = value.substring('unsubscribe:'.length);
+                    if (await showConfirmationDialog(
+                          context,
+                          Text('从${_accountLabel(owner)}取消订阅此专辑？'),
+                        ) &&
+                        _active(epoch, key, owner)) {
+                      await _act(() {
+                        AppLog.instance.trace(
+                          "lib/pages/listening_page.dart::_ListeningPageState._subscriptionsTab.closure#3.closure#1.closure#1",
+                        );
 
-              return [
-                const PopupMenuItem(value: 'album', child: Text('查看专辑')),
-                for (final owner in owners)
-                  PopupMenuItem(
-                    value: 'unsubscribe:${owner.identity}',
-                    child: Text(
-                      owners.length == 1
-                          ? '取消订阅'
-                          : '取消订阅 · ${_accountLabel(owner.identity)}',
-                    ),
-                  ),
-              ];
-            },
+                        return _changeLibrary(owner, (api) {
+                          AppLog.instance.trace(
+                            "lib/pages/listening_page.dart::_ListeningPageState._subscriptionsTab.closure#3.closure#1.closure#1.closure#1",
+                          );
+
+                          return api.setSubscribed(
+                            row.album.id,
+                            subscribed: false,
+                          );
+                        });
+                      });
+                    }
+                  },
+                  itemBuilder: (_) {
+                    AppLog.instance.trace(
+                      "lib/pages/listening_page.dart::_ListeningPageState._subscriptionsTab.closure#3.closure#2",
+                    );
+
+                    return [
+                      const PopupMenuItem(value: 'album', child: Text('查看专辑')),
+                      for (final owner in owners)
+                        PopupMenuItem(
+                          value: 'unsubscribe:${owner.identity}',
+                          child: Text(
+                            owners.length == 1
+                                ? '取消订阅'
+                                : '取消订阅 · ${_accountLabel(owner.identity)}',
+                          ),
+                        ),
+                    ];
+                  },
+                ),
+              ],
+            ),
           ),
-          onTap: () {
-            AppLog.instance.trace(
-              "lib/pages/listening_page.dart::_ListeningPageState._subscriptionsTab.closure#3.closure#3",
-            );
-
-            if (_active(epoch, key, identity))
-              _openAlbum(row.album.id, accountIdentity: identity);
-          },
         );
       },
       headers: [
@@ -2365,28 +2601,29 @@ class _ListeningPageState extends State<ListeningPage>
                 ),
               ),
               SliverToBoxAdapter(
-                child: AppTabStrip(
-                  key: const ValueKey('listeningContentTabs'),
-                  children: [
-                    for (final (index, label) in const [
-                      (0, '听更新'),
-                      (1, '订阅'),
-                      (2, '历史'),
-                      (3, '收藏'),
-                      (4, '书签'),
-                    ])
-                      AppTabButton(
-                        key: ValueKey(index),
-                        label: label,
-                        selected: _selectedTab == index,
-                        onPressed: () {
-                          AppLog.instance.trace(
-                            "lib/pages/listening_page.dart::_ListeningPageState.build.closure#1.closure#1",
-                          );
-                          _tabs.animateTo(index);
-                        },
-                      ),
-                  ],
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+                  child: AppTabStrip(
+                    key: const ValueKey('listeningContentTabs'),
+                    trailing: IconButton(
+                      key: const ValueKey('editListeningTabsLink'),
+                      tooltip: '整理标签',
+                      onPressed: () => unawaited(_editTabOrder()),
+                      icon: const Icon(Icons.tune_rounded, size: 20),
+                    ),
+                    children: [
+                      for (final (position, id) in _tabOrder.indexed)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: AppTabButton(
+                            key: ValueKey(id),
+                            label: _tabLabels[id],
+                            selected: _selectedTab == position,
+                            onPressed: () => _tabs.animateTo(position),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
               if (_acting)
@@ -2396,11 +2633,17 @@ class _ListeningPageState extends State<ListeningPage>
           body: TabBarView(
             controller: _tabs,
             children: [
-              _updatesTab(),
-              _subscriptionsTab(),
-              _historyTab(),
-              _favoritesTab(),
-              _bookmarksTab(),
+              for (final id in _tabOrder)
+                KeyedSubtree(
+                  key: ValueKey('listeningContent-$id'),
+                  child: switch (id) {
+                    0 => _updatesTab(),
+                    1 => _subscriptionsTab(),
+                    2 => _historyTab(),
+                    3 => _favoritesTab(),
+                    _ => _bookmarksTab(),
+                  },
+                ),
             ],
           ),
         ),

@@ -18,7 +18,7 @@ namespace {
 constexpr wchar_t kInstanceName[] =
     L"Local\\XMPlus.1A36E85E-8FF7-4C18-9874-94C85A0F41BD.";
 constexpr wchar_t kWindowClass[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
-constexpr wchar_t kWindowTitle[] = L"XMPlus";
+constexpr wchar_t kWindowTitle[] = L"XMAir";
 constexpr DWORD kStartupWaitMs = 15000;
 using UniqueHandle = std::unique_ptr<void, decltype(&::CloseHandle)>;
 
@@ -157,8 +157,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     return EXIT_SUCCESS;
   }
   if (launch == SingleInstance::Result::error) {
-    ::MessageBoxW(nullptr, L"Unable to acquire the XMPlus single-instance lock.",
-                  L"XMPlus", MB_OK | MB_ICONERROR);
+    ::MessageBoxW(nullptr, L"Unable to acquire the XMAir single-instance lock.",
+                  L"XMAir", MB_OK | MB_ICONERROR);
     return EXIT_FAILURE;
   }
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui show ImageFilter;
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
@@ -12,6 +13,7 @@ import '../api/xmly_history.dart';
 import '../api/xmly_anchor.dart';
 import '../api/xmly_discovery.dart';
 import '../common/widgets/content_paging.dart';
+import '../common/widgets/liquid_glass_surface.dart';
 import '../common/widgets/logged_network_image.dart';
 import '../common/widgets/app_header.dart';
 import '../common/widgets/local_panel.dart';
@@ -23,6 +25,7 @@ import 'album_introduction.dart';
 import 'album_action_bar.dart';
 import 'album_similar_section.dart';
 import 'album_bulk_download_page.dart';
+import 'player_panel.dart';
 import 'anchor_page.dart';
 import 'album_search_page.dart';
 import 'download_page.dart'
@@ -1828,6 +1831,7 @@ class _AlbumPageViewState extends State<AlbumPageView> {
                   fromCloud: record.fromCloud,
                 ),
         );
+        _openExpandedPlayer();
       }
     } catch (error, stack) {
       _recordCatalogueError('Continue album playback failed', error, stack);
@@ -3127,6 +3131,7 @@ class _AlbumPageViewState extends State<AlbumPageView> {
         accountIdentity: client.identity,
         historyProgress: historyProgress,
       );
+      _openExpandedPlayer();
       return;
     }
     if (widget.onPlayAlbum != null && widget.accountIdentity == null) {
@@ -3147,6 +3152,19 @@ class _AlbumPageViewState extends State<AlbumPageView> {
         accountIdentity: widget.accountIdentity,
       );
     }
+    _openExpandedPlayer();
+  }
+
+  void _openExpandedPlayer() {
+    if (!mounted || widget.inPanel || !Platform.isAndroid) return;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    navigator.push(
+      PlayerPanelRoute(
+        runtime: widget.runtime,
+        returnTarget:
+            PlayerPanel.defaultReturnTarget ?? GlobalKey(debugLabel: 'albumPlayer'),
+      ),
+    );
   }
 
   Future<void> _trackAction(Track track, String action) async {
@@ -3779,6 +3797,294 @@ class _AlbumPageViewState extends State<AlbumPageView> {
             ],
           ),
         );
+        if (compact && !sidePanel) {
+          final dark = base.brightness == Brightness.dark;
+          final recLabel = '${score['label'] ?? ''}'.trim();
+          final recCount = score['totalNum'] == null
+              ? ''
+              : '${_count(score['totalNum'])}人点评';
+          final rankText = '${rank['rankingListName'] ?? ''}'.trim();
+          final rankNo = rank['rank'] == null ? '' : ' NO.${rank['rank']}';
+          final hasPlayCount =
+              _albumData['playTimes'] != null || album.raw['play'] != null;
+          final playCountText = hasPlayCount
+              ? '${_count(_albumData['playTimes'] ?? album.raw['play'])} 播放'
+              : '';
+          final trackCountText =
+              '${_count(_albumData['trackCount'] ?? _catalogueTotal)}集';
+          final statusText = finished == true || finished == 1
+              ? '已完结'
+              : finished == false || finished == 0
+              ? '连载中'
+              : '';
+
+          return Stack(
+            children: [
+              // Immersive blurred cover backdrop melting downward like a mirror gradient
+              if (cover != null)
+                Positioned.fill(
+                  child: ClipRect(
+                    child: ShaderMask(
+                      shaderCallback: (rect) => const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Color(0xBBFFFFFF),
+                          Color(0x55FFFFFF),
+                          Color(0x00FFFFFF),
+                        ],
+                        stops: [0.0, 0.58, 1.0],
+                      ).createShader(rect),
+                      blendMode: BlendMode.dstIn,
+                      child: ImageFiltered(
+                        imageFilter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                        child: Opacity(
+                          opacity: dark ? 0.52 : 0.34,
+                          child: Image(
+                            image: LoggedNetworkImage(cover.toString()),
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    CoverImage(
+                      uri: cover,
+                      localPath:
+                          widget.runtime.albumCache[widget.albumId]?.coverPath,
+                      size: constraints.maxWidth < 360 ? 132 : 156,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      album.title,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: base.textTheme.titleLarge?.copyWith(
+                        fontSize: 21,
+                        fontWeight: FontWeight.w700,
+                        height: 1.32,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        InkWell(
+                          key: const ValueKey('albumAnchorLink'),
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: _openAnchor,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 4,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                ClipOval(
+                                  child: CoverImage(
+                                    uri:
+                                        _albumImage(anchor['smallLogo']) ??
+                                        album.anchorAvatarUrl,
+                                    size: 22,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  '${anchor['nickName'] ?? album.artist}',
+                                  style: base.textTheme.bodySmall?.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (xmlyPositive(anchor['uid']) != null ||
+                            album.anchorUid != null)
+                          TextButton(
+                            onPressed: _followBusy ? null : _followAnchor,
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(0, 32),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                            ),
+                            child: Text(
+                              _followBusy
+                                  ? '处理中'
+                                  : _following == true
+                                  ? '已关注'
+                                  : '+ 关注',
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (recLabel.isNotEmpty ||
+                        rankText.isNotEmpty ||
+                        playCountText.isNotEmpty ||
+                        trackCountText.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          if (recLabel.isNotEmpty)
+                            LiquidGlassCard(
+                              borderRadius: BorderRadius.circular(999),
+                              tintColor: colors.primary,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.auto_awesome_rounded,
+                                    size: 14,
+                                    color: colors.primary,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    recCount.isEmpty
+                                        ? recLabel
+                                        : '$recLabel · $recCount',
+                                    style: base.textTheme.labelMedium?.copyWith(
+                                      color: colors.primary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          if (rankText.isNotEmpty)
+                            LiquidGlassCard(
+                              borderRadius: BorderRadius.circular(999),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              child: Text(
+                                '$rankText$rankNo',
+                                style: base.textTheme.labelMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          if (playCountText.isNotEmpty)
+                            LiquidGlassCard(
+                              borderRadius: BorderRadius.circular(999),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              child: Text(
+                                '$playCountText · $trackCountText${statusText.isEmpty ? '' : ' · $statusText'}',
+                                style: base.textTheme.labelMedium?.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                    if (tags.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final tag in tags.take(6))
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(999),
+                                color: colors.surface.withValues(
+                                  alpha: dark ? 0.32 : 0.56,
+                                ),
+                                border: Border.all(
+                                  color: Colors.white.withValues(
+                                    alpha: dark ? 0.14 : 0.65,
+                                  ),
+                                  width: 0.7,
+                                ),
+                              ),
+                              child: Text(
+                                tag,
+                                style: base.textTheme.labelSmall?.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                    if (intro.trim().isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      LiquidGlassCard(
+                        borderRadius: BorderRadius.circular(20),
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              intro.trim(),
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: base.textTheme.bodySmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                                height: 1.45,
+                              ),
+                            ),
+                            Theme(
+                              data: base.copyWith(
+                                textTheme: base.textTheme.apply(
+                                  bodyColor: colors.onSurfaceVariant,
+                                  displayColor: colors.onSurface,
+                                ),
+                              ),
+                              child: AlbumIntroduction(
+                                text: '',
+                                client: _client,
+                                albumId: album.id,
+                                album: album,
+                                onOpenAlbum: (recommended) {
+                                  AppLog.instance.trace(
+                                    "lib/pages/catalogue_page.dart::_AlbumPageViewState._albumHero.closure#6",
+                                  );
+                                  return _openAlbum(recommended.id);
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          );
+        }
         if (compact)
           return DecoratedBox(
             decoration: BoxDecoration(
@@ -4375,8 +4681,10 @@ class _AlbumPageViewState extends State<AlbumPageView> {
               )
             : base;
         final album = _album;
-        return Scaffold(
-          appBar: PreferredSize(
+        return XMAirBackdrop(
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            appBar: PreferredSize(
             preferredSize: const Size.fromHeight(kToolbarHeight),
             child: Theme(
               data: toolbarTheme,
@@ -4442,6 +4750,7 @@ class _AlbumPageViewState extends State<AlbumPageView> {
                     : _albumContent(wide: false, poster: poster),
               ),
             ),
+          ),
           ),
         );
       },
@@ -4604,53 +4913,103 @@ class CoverImage extends StatelessWidget {
     AppLog.instance.trace("lib/pages/catalogue_page.dart::CoverImage.build");
 
     if (MediaQuery.sizeOf(context).width < 320) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final radius = (size * 0.24).clamp(10.0, 22.0);
+    final borderRadius = BorderRadius.circular(radius);
+
     return Stack(
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: SizedBox(
-            width: size,
-            height: size,
-            child: ColoredBox(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              child: localPath != null
-                  ? Image.file(
-                      File(localPath!),
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, error, stack) {
-                        AppLog.instance.trace(
-                          "lib/pages/catalogue_page.dart::CoverImage.build.closure#1",
-                        );
+        Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            borderRadius: borderRadius,
+            boxShadow: [
+              BoxShadow(
+                color: colors.primary.withValues(alpha: dark ? 0.24 : 0.14),
+                blurRadius: size * 0.24,
+                spreadRadius: -size * 0.06,
+                offset: Offset(0, size * 0.07),
+              ),
+              BoxShadow(
+                color: Colors.black.withValues(alpha: dark ? 0.28 : 0.10),
+                blurRadius: size * 0.16,
+                offset: Offset(0, size * 0.04),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: borderRadius,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                ColoredBox(
+                  color: colors.surfaceContainerHighest,
+                  child: localPath != null
+                      ? Image.file(
+                          File(localPath!),
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, error, stack) {
+                            AppLog.instance.trace(
+                              "lib/pages/catalogue_page.dart::CoverImage.build.closure#1",
+                            );
 
-                        _recordCatalogueError(
-                          'Cached cover load failed',
-                          error,
-                          stack ?? StackTrace.current,
-                          recoverable: true,
-                        );
-                        return const Icon(Icons.album_outlined);
-                      },
-                    )
-                  : uri == null
-                  ? const Icon(Icons.album_outlined)
-                  : Image(
-                      image: LoggedNetworkImage(uri.toString()),
-                      fit: BoxFit.cover,
-                      frameBuilder: (_, child, frame, synchronous) {
-                        AppLog.instance.trace(
-                          "lib/pages/catalogue_page.dart::CoverImage.build.closure#2",
-                        );
-                        return frame != null || synchronous
-                            ? child
-                            : const Icon(Icons.album_outlined);
-                      },
-                      errorBuilder: (_, _, _) {
-                        AppLog.instance.trace(
-                          "lib/pages/catalogue_page.dart::CoverImage.build.closure#3",
-                        );
-                        return const Icon(Icons.album_outlined);
-                      },
+                            _recordCatalogueError(
+                              'Cached cover load failed',
+                              error,
+                              stack ?? StackTrace.current,
+                              recoverable: true,
+                            );
+                            return const Icon(Icons.album_outlined);
+                          },
+                        )
+                      : uri == null
+                      ? const Icon(Icons.album_outlined)
+                      : Image(
+                          image: LoggedNetworkImage(uri.toString()),
+                          fit: BoxFit.cover,
+                          frameBuilder: (_, child, frame, synchronous) {
+                            AppLog.instance.trace(
+                              "lib/pages/catalogue_page.dart::CoverImage.build.closure#2",
+                            );
+                            return frame != null || synchronous
+                                ? child
+                                : const Icon(Icons.album_outlined);
+                          },
+                          errorBuilder: (_, _, _) {
+                            AppLog.instance.trace(
+                              "lib/pages/catalogue_page.dart::CoverImage.build.closure#3",
+                            );
+                            return const Icon(Icons.album_outlined);
+                          },
+                        ),
+                ),
+                IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: borderRadius,
+                      border: Border.all(
+                        color: Colors.white.withValues(
+                          alpha: dark ? 0.20 : 0.56,
+                        ),
+                        width: 0.85,
+                      ),
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Colors.white.withValues(alpha: dark ? 0.12 : 0.20),
+                          Colors.transparent,
+                          Colors.black.withValues(alpha: dark ? 0.14 : 0.05),
+                        ],
+                        stops: const [0.0, 0.35, 1.0],
+                      ),
                     ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -4663,12 +5022,12 @@ class CoverImage extends StatelessWidget {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Theme.of(context).colorScheme.surface,
+                  color: colors.surface,
                 ),
                 child: Icon(
                   Icons.check_circle,
                   size: 20,
-                  color: Theme.of(context).colorScheme.primary,
+                  color: colors.primary,
                 ),
               ),
             ),

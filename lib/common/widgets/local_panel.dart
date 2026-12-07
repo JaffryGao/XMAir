@@ -104,6 +104,7 @@ Future<T?> showLocalPanel<T>({
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
+    backgroundColor: Theme.of(context).colorScheme.surface,
     sheetAnimationStyle: animationStyle,
     // Drag dismissal calls pop directly and bypasses forms' saving PopScopes.
     enableDrag: false,

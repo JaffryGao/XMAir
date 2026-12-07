@@ -4,6 +4,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 import '../common/widgets/app_header.dart';
+import '../common/widgets/liquid_glass_surface.dart';
 import '../app.dart';
 import '../common/theme.dart';
 import '../common/widgets/log_upload_prompt_host.dart';
@@ -225,7 +226,7 @@ class _StartupPageState extends State<StartupPage> {
     if (_runtime case final runtime?) return MyApp(runtime: runtime);
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'XMPlus',
+      title: 'XMAir',
       navigatorKey: _navigator,
       navigatorObservers: [_promptRoutes, _sentryRoutes],
       initialRoute: '/startup/recovery',
@@ -277,49 +278,93 @@ class _StartupPageState extends State<StartupPage> {
           AppLog.instance.trace(
             "lib/pages/startup_page.dart::_StartupPageState.build.closure#2",
           );
-          return Scaffold(
-            appBar: usesWindowHeader
-                ? const AppHeader(title: Text('XMPlus'), showBrand: true)
-                : null,
-            body: SafeArea(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (_opening) const CircularProgressIndicator(),
-                        if (_error != null) ...[
-                          Text(_error!, textAlign: TextAlign.center),
-                          const SizedBox(height: 16),
-                          if (_directory != null) SelectableText(_directory!),
-                          const SizedBox(height: 16),
-                          Wrap(
-                            spacing: 12,
-                            runSpacing: 12,
-                            alignment: WrapAlignment.center,
-                            children: [
-                              FilledButton(
-                                onPressed: _opening
-                                    ? null
-                                    : () {
-                                        AppLog.instance.trace(
-                                          "lib/pages/startup_page.dart::_StartupPageState.build.closure#2.closure#1",
-                                        );
-                                        _open();
-                                      },
-                                child: const Text('重试'),
+          return XMAirBackdrop(
+            child: Scaffold(
+              backgroundColor: Colors.transparent,
+              appBar: usesWindowHeader
+                  ? const AppHeader(title: Text('XMAir'), showBrand: true)
+                  : null,
+              body: SafeArea(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 460),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_opening) ...[
+                            const _BrandIconBadge(size: 92),
+                            const SizedBox(height: 22),
+                            Text(
+                              'XMAir',
+                              style: Theme.of(context).textTheme.headlineMedium
+                                  ?.copyWith(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurface,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.6,
+                                  ),
+                            ),
+                            const SizedBox(height: 20),
+                            SizedBox(
+                              width: 112,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(999),
+                                child: const LinearProgressIndicator(
+                                  minHeight: 3,
+                                ),
                               ),
-                              OutlinedButton(
-                                onPressed: _opening ? null : _choose,
-                                child: const Text('选择其他资料目录'),
+                            ),
+                          ],
+                          if (_error != null) ...[
+                            LiquidGlassCard(
+                              borderRadius: BorderRadius.circular(24),
+                              padding: const EdgeInsets.all(22),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const _BrandIconBadge(size: 60),
+                                  const SizedBox(height: 16),
+                                  Text(_error!, textAlign: TextAlign.center),
+                                  const SizedBox(height: 12),
+                                  if (_directory != null)
+                                    SelectableText(
+                                      _directory!,
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.bodySmall,
+                                    ),
+                                  const SizedBox(height: 18),
+                                  Wrap(
+                                    spacing: 12,
+                                    runSpacing: 12,
+                                    alignment: WrapAlignment.center,
+                                    children: [
+                                      FilledButton(
+                                        onPressed: _opening
+                                            ? null
+                                            : () {
+                                                AppLog.instance.trace(
+                                                  "lib/pages/startup_page.dart::_StartupPageState.build.closure#2.closure#1",
+                                                );
+                                                _open();
+                                              },
+                                        child: const Text('重试'),
+                                      ),
+                                      OutlinedButton(
+                                        onPressed: _opening ? null : _choose,
+                                        child: const Text('选择其他资料目录'),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -328,6 +373,37 @@ class _StartupPageState extends State<StartupPage> {
           );
         },
       },
+    );
+  }
+}
+
+class _BrandIconBadge extends StatelessWidget {
+  const _BrandIconBadge({required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(size * 0.24),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF4F93F7).withValues(alpha: 0.24),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(size * 0.24),
+        child: Image.asset(
+          'assets/branding/xmair_icon.png',
+          fit: BoxFit.cover,
+        ),
+      ),
     );
   }
 }

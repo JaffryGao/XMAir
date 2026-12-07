@@ -9,7 +9,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <application
-        android:label="XMPlus"
+        android:label="XMAir"
         android:name=".XMPlusApplication"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
@@ -47,6 +47,28 @@
             <intent-filter>
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
+        </receiver>
+        <receiver
+            android:name=".SmallPlayerWidgetProvider"
+            android:exported="true"
+            android:label="XMAir 小组件">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/xmair_widget_small_info" />
+        </receiver>
+        <receiver
+            android:name=".MediumPlayerWidgetProvider"
+            android:exported="true"
+            android:label="XMAir 播放组件">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/xmair_widget_medium_info" />
         </receiver>
         <provider
             android:name="androidx.core.content.FileProvider"

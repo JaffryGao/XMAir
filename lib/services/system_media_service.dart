@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_service_platform_interface/audio_service_platform_interface.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import '../models/xmly_models.dart';
 import 'album_cache.dart';
@@ -156,6 +157,8 @@ class SystemMediaService extends BaseAudioHandler {
   Object? _metadataKey, _stateKey;
   String? _commandError, _nativeError;
   int _publishedAt = -1000;
+  int _widgetPublishedAt = 0;
+  Object? _widgetStateKey;
   int _commandRecoveryRevision = 0;
 
   static Duration _seconds(double seconds) {
@@ -330,8 +333,9 @@ class SystemMediaService extends BaseAudioHandler {
             : observed?.album.isNotEmpty == true
             ? observed!.album
             : cached?.album.title ?? '';
-        // AlbumCache has already validated this local image. Never fetch artwork
-        // or private playback URLs here; null also clears the previous cover.
+        final artworkUri = cached?.coverPath != null
+            ? Uri.file(cached!.coverPath!)
+            : (track.coverUrl ?? observed?.coverUrl ?? cached?.album.coverUrl);
         mediaItem.add(
           MediaItem(
             id: track.id,
@@ -339,9 +343,7 @@ class SystemMediaService extends BaseAudioHandler {
             artist: artist,
             album: album,
             duration: duration,
-            artUri: cached?.coverPath == null
-                ? null
-                : Uri.file(cached!.coverPath!),
+            artUri: artworkUri,
           ),
         );
       }
@@ -372,6 +374,27 @@ class SystemMediaService extends BaseAudioHandler {
     final now = _clock.elapsedMilliseconds;
     if (_stateKey == stateKey && (!playing || now - _publishedAt < 1000))
       return;
+    if (Platform.isAndroid &&
+        (_widgetStateKey != stateKey || now - _widgetPublishedAt >= 15000)) {
+      _widgetStateKey = stateKey;
+      _widgetPublishedAt = now;
+      unawaited(
+        const MethodChannel('teikengstudio.xmplus/widget')
+            .invokeMethod<void>('update', {
+              'title': active ? track.title : '',
+              'artist': active ? track.artist : '',
+              'playing': playing,
+              'position': _player.position.isFinite
+                  ? _player.position.round()
+                  : 0,
+              'duration': duration?.inSeconds ?? 0,
+              'coverPath': active
+                  ? _albumCache[track.albumId]?.coverPath
+                  : null,
+            })
+            .catchError((_) {}),
+      );
+    }
     _stateKey = stateKey;
     _publishedAt = now;
     var position = active && _player.position.isFinite

@@ -11,7 +11,9 @@ import '../common/widgets/adaptive_text.dart';
 import '../common/widgets/app_header.dart';
 import '../common/widgets/app_tab_button.dart';
 import '../common/widgets/confirmation_dialog.dart';
+import '../common/widgets/liquid_glass_surface.dart';
 import '../common/widgets/logged_network_image.dart';
+import '../common/widgets/magnetic_ruler_progress.dart';
 import '../common/widgets/local_panel.dart';
 import '../common/widgets/playback_action_button.dart';
 import '../models/xmly_models.dart';
@@ -252,79 +254,37 @@ class _PlayerReturnTransitionState extends State<_PlayerReturnTransition>
     AppLog.instance.trace(
       'lib/pages/player_panel.dart::_PlayerReturnTransitionState.build',
     );
+    final animation = widget.route.animation!;
     return AnimatedBuilder(
-      animation: widget.route.animation!,
+      animation: animation,
       child: widget.child,
       builder: (context, child) {
         AppLog.instance.trace(
           'lib/pages/player_panel.dart::_PlayerReturnTransitionState.build.closure#1',
         );
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            AppLog.instance.trace(
-              'lib/pages/player_panel.dart::_PlayerReturnTransitionState.build.closure#1.closure#1',
-            );
-            final expansion = widget.route.expansion;
-            final target = widget.route.returnTarget.currentContext
-                ?.findRenderObject();
-            final source = context.findRenderObject();
-            final size = constraints.biggest;
-            Rect? destination;
-            if (target is RenderBox &&
-                target.attached &&
-                target.hasSize &&
-                source is RenderBox &&
-                source.attached &&
-                target.size.isFinite &&
-                !target.size.isEmpty) {
-              final origin = source.globalToLocal(
-                target.localToGlobal(Offset.zero),
-              );
-              final measured = origin & target.size;
-              if ((Offset.zero & size).contains(measured.topLeft) &&
-                  measured.right <= size.width &&
-                  measured.bottom <= size.height) {
-                destination = measured;
-              }
-            }
-            // Never shrink towards an absent/offscreen compact player.
-            if (destination == null || size.isEmpty) {
-              return Opacity(opacity: expansion, child: child);
-            }
-            final rect = Rect.lerp(destination, Offset.zero & size, expansion)!;
-            // Animate the container, not the page's aspect ratio. Keep its
-            // layout/state intact while clipping and fading toward the dock.
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                Positioned.fromRect(
-                  rect: rect,
-                  child: Opacity(
-                    opacity: (expansion / 0.2).clamp(0.0, 1.0),
-                    child: ClipRRect(
-                      key: const ValueKey('playerReturnSurface'),
-                      borderRadius: BorderRadius.circular(16 * (1 - expansion)),
-                      child: ColoredBox(
-                        color: Theme.of(context).colorScheme.surface,
-                        child: OverflowBox(
-                          alignment: Alignment.topCenter,
-                          minWidth: size.width,
-                          maxWidth: size.width,
-                          minHeight: size.height,
-                          maxHeight: size.height,
-                          child: Transform.scale(
-                            scale: rect.width / size.width,
-                            alignment: Alignment.topCenter,
-                            child: Opacity(opacity: expansion, child: child),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+        final t = Curves.easeOutCubic.transform(
+          widget.route.expansion.clamp(0.0, 1.0),
+        );
+        final topRadius = 32.0 * (1.0 - t);
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            IgnorePointer(
+              child: ColoredBox(
+                color: Colors.black.withValues(alpha: 0.16 * t),
+              ),
+            ),
+            FractionalTranslation(
+              translation: Offset(0, 1.0 - t),
+              child: ClipRRect(
+                key: const ValueKey('playerReturnSurface'),
+                borderRadius: BorderRadius.vertical(
+                  top: Radius.circular(topRadius),
                 ),
-              ],
-            );
-          },
+                child: child,
+              ),
+            ),
+          ],
         );
       },
     );
@@ -336,14 +296,19 @@ class PlayerPanel extends StatefulWidget {
     required this.runtime,
     this.expanded = false,
     this.miniWindow = false,
+    this.integratedMini = false,
+    this.miniPlayerKey,
     this.onExpand,
     this.navigatorKey,
     super.key,
   });
   static const routeName = '/player';
+  static GlobalKey? defaultReturnTarget;
   final AppRuntime runtime;
   final bool expanded;
   final bool miniWindow;
+  final bool integratedMini;
+  final GlobalKey? miniPlayerKey;
   final VoidCallback? onExpand;
   final GlobalKey<NavigatorState>? navigatorKey;
 
@@ -371,6 +336,7 @@ class _PlayerPanelState extends State<PlayerPanel> {
   );
   bool _busy = false, _cancelling = false;
   double? _dragPosition;
+  double _playerDismissOverscroll = 0;
   int? _dragEpoch;
   String? _error;
   XmlyClient? _favoriteClient;
@@ -2041,164 +2007,263 @@ class _PlayerPanelState extends State<PlayerPanel> {
 
         if (!widget.expanded) {
           if (!widget.miniWindow) {
+            if (widget.integratedMini) {
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: widget.onExpand ?? _expand,
+                onVerticalDragEnd: (details) {
+                  if ((details.primaryVelocity ?? 0) < -180) {
+                    (widget.onExpand ?? _expand)();
+                  }
+                },
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Container(
+                      key: widget.miniPlayerKey,
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: .82),
+                          width: 1.5,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: colors.primary.withValues(alpha: .22),
+                            blurRadius: 16,
+                            offset: const Offset(0, 5),
+                          ),
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: .16),
+                            blurRadius: 9,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: _RotatingPlayerCover(
+                        key: ValueKey(track?.id),
+                        playing: player.playing,
+                        child: XMAirArtwork(
+                          url: coverUrl,
+                          size: 52,
+                          circular: true,
+                          glowIntensity: 1.0,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
             final timeStyle = theme.textTheme.bodySmall?.copyWith(
               color: colors.onSurfaceVariant,
               fontFeatures: const [FontFeature.tabularFigures()],
             );
-            return Material(
-              color: colors.surfaceContainerLow,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  AppLog.instance.trace(
-                    "lib/pages/player_panel.dart::_PlayerPanelState.build.closure#1.closure#2",
-                  );
+            return GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onVerticalDragEnd: (details) {
+                if ((details.primaryVelocity ?? 0) < -280) {
+                  (widget.onExpand ?? _expand)();
+                }
+              },
+              child: Align(
+                alignment: Alignment.center,
+                heightFactor: 1,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1240),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: LiquidGlassSurface(
+                      sigma: 20,
+                      edge: GlassEdge.none,
+                      borderRadius: BorderRadius.circular(32),
+                      transparent: widget.integratedMini,
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            AppLog.instance.trace(
+                              "lib/pages/player_panel.dart::_PlayerPanelState.build.closure#1.closure#2",
+                            );
 
-                  final fontSize = theme.textTheme.bodyMedium?.fontSize ?? 14;
-                  final textScale = math.max(
-                    1.0,
-                    MediaQuery.textScalerOf(context).scale(fontSize) / fontSize,
-                  );
-                  final availableWidth = constraints.maxWidth / textScale;
-                  final showProgress = availableWidth >= 600;
-                  return Padding(
-                    key: ValueKey(
-                      showProgress ? 'playbackDockWide' : 'playbackDockNarrow',
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 4,
-                    ),
-                    child: Row(
-                      children: [
-                        if (showProgress)
-                          _button(
-                            '上一集',
-                            Icons.skip_previous_rounded,
-                            track == null ? null : player.previous,
-                            size: 48,
-                          ),
-                        if (showProgress)
-                          playControl(key: const ValueKey('dockPlayPause'))
-                        else
-                          Semantics(
-                            value:
-                                '${playbackTime(position)} / ${playbackTime(max)}',
-                            child: Stack(
-                              children: [
-                                playControl(
-                                  key: const ValueKey('dockPlayPause'),
-                                  coverBackground: true,
-                                ),
-                                Positioned.fill(
-                                  child: IgnorePointer(
-                                    child: ExcludeSemantics(
-                                      child: CircularProgressIndicator(
-                                        value: max > 0 ? position / max : 0,
-                                        strokeWidth: 2,
-                                        strokeCap: StrokeCap.round,
-                                        backgroundColor: colors.onSurface
-                                            .withValues(alpha: 0.12),
+                            final fontSize =
+                                theme.textTheme.bodyMedium?.fontSize ?? 14;
+                            final textScale = math.max(
+                              1.0,
+                              MediaQuery.textScalerOf(context).scale(fontSize) /
+                                  fontSize,
+                            );
+                            final availableWidth =
+                                constraints.maxWidth / textScale;
+                            final showProgress = availableWidth >= 600;
+                            return Padding(
+                              key: ValueKey(
+                                showProgress
+                                    ? 'playbackDockWide'
+                                    : 'playbackDockNarrow',
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 4,
+                              ),
+                              child: Row(
+                                children: [
+                                  if (showProgress)
+                                    _button(
+                                      '上一集',
+                                      Icons.skip_previous_rounded,
+                                      track == null ? null : player.previous,
+                                      size: 48,
+                                    ),
+                                  if (showProgress)
+                                    playControl(
+                                      key: const ValueKey('dockPlayPause'),
+                                    )
+                                  else
+                                    Semantics(
+                                      value:
+                                          '${playbackTime(position)} / ${playbackTime(max)}',
+                                      child: Stack(
+                                        children: [
+                                          playControl(
+                                            key: const ValueKey(
+                                              'dockPlayPause',
+                                            ),
+                                            coverBackground: true,
+                                          ),
+                                          Positioned.fill(
+                                            child: IgnorePointer(
+                                              child: ExcludeSemantics(
+                                                child:
+                                                    CircularProgressIndicator(
+                                                      value: max > 0
+                                                          ? position / max
+                                                          : 0,
+                                                      strokeWidth: 2,
+                                                      strokeCap:
+                                                          StrokeCap.round,
+                                                      backgroundColor: colors
+                                                          .onSurface
+                                                          .withValues(
+                                                            alpha: 0.12,
+                                                          ),
+                                                    ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  if (showProgress)
+                                    _button(
+                                      '下一集',
+                                      Icons.skip_next_rounded,
+                                      track == null ? null : player.next,
+                                      size: 48,
+                                    ),
+                                  const SizedBox(width: 8),
+                                  if (showProgress) ...[
+                                    _PlayerExpandTarget(
+                                      onTap: widget.onExpand ?? _expand,
+                                      child: _cover(coverUrl, 40, small: true),
+                                    ),
+                                    const SizedBox(width: 8),
+                                  ],
+                                  Expanded(
+                                    flex: showProgress ? 2 : 1,
+                                    child: _PlayerExpandTarget(
+                                      onTap: widget.onExpand ?? _expand,
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.textTheme.bodyMedium,
+                                          ),
+                                          if (showProgress)
+                                            Text(
+                                              message ?? track?.artist ?? '',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: theme.textTheme.bodySmall
+                                                  ?.copyWith(
+                                                    color: message == null
+                                                        ? colors
+                                                              .onSurfaceVariant
+                                                        : colors.error,
+                                                  ),
+                                            ),
+                                        ],
                                       ),
                                     ),
                                   ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        if (showProgress)
-                          _button(
-                            '下一集',
-                            Icons.skip_next_rounded,
-                            track == null ? null : player.next,
-                            size: 48,
-                          ),
-                        const SizedBox(width: 8),
-                        if (showProgress) ...[
-                          _PlayerExpandTarget(
-                            onTap: widget.onExpand ?? _expand,
-                            child: _cover(coverUrl, 40, small: true),
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                        Expanded(
-                          flex: showProgress ? 2 : 1,
-                          child: _PlayerExpandTarget(
-                            onTap: widget.onExpand ?? _expand,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodyMedium,
-                                ),
-                                if (showProgress)
-                                  Text(
-                                    message ?? track?.artist ?? '',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: message == null
-                                          ? colors.onSurfaceVariant
-                                          : colors.error,
+                                  if (showProgress) ...[
+                                    const SizedBox(width: 16),
+                                    Expanded(
+                                      flex: 3,
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: seekSlider(dock: true),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            '${playbackTime(position)} / ${playbackTime(max)}',
+                                            key: const ValueKey(
+                                              'dockPlaybackTime',
+                                            ),
+                                            style: timeStyle,
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                  ),
-                              ],
-                            ),
-                          ),
+                                  ],
+                                  if (availableWidth >= 760)
+                                    PlaybackSpeedControl(
+                                      runtime: _runtime,
+                                      size: 48,
+                                      albumId: track?.albumId.isNotEmpty == true
+                                          ? track!.albumId
+                                          : null,
+                                    ),
+                                  if (availableWidth >= 960)
+                                    PlaybackVolumeControl(
+                                      runtime: _runtime,
+                                      vertical: true,
+                                      size: 48,
+                                    ),
+                                  if (availableWidth >= 1080)
+                                    PlaybackModeButton(runtime: _runtime),
+                                  if (availableWidth >= 1200)
+                                    PlaybackSkipButton(
+                                      runtime: _runtime,
+                                      onPressed: _skipSegments,
+                                    ),
+                                  if (showProgress)
+                                    PlaybackActionButton(
+                                      size: 48,
+                                      tooltip: '播放列表',
+                                      label: '列表',
+                                      onPressed: _queue,
+                                      icon: const Icon(
+                                        Icons.queue_music_rounded,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            );
+                          },
                         ),
-                        if (showProgress) ...[
-                          const SizedBox(width: 16),
-                          Expanded(
-                            flex: 3,
-                            child: Row(
-                              children: [
-                                Expanded(child: seekSlider(dock: true)),
-                                const SizedBox(width: 8),
-                                Text(
-                                  '${playbackTime(position)} / ${playbackTime(max)}',
-                                  key: const ValueKey('dockPlaybackTime'),
-                                  style: timeStyle,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                        if (availableWidth >= 760)
-                          PlaybackSpeedControl(
-                            runtime: _runtime,
-                            size: 48,
-                            albumId: track?.albumId.isNotEmpty == true
-                                ? track!.albumId
-                                : null,
-                          ),
-                        if (availableWidth >= 960)
-                          PlaybackVolumeControl(
-                            runtime: _runtime,
-                            vertical: true,
-                            size: 48,
-                          ),
-                        if (availableWidth >= 1080)
-                          PlaybackModeButton(runtime: _runtime),
-                        if (availableWidth >= 1200)
-                          PlaybackSkipButton(
-                            runtime: _runtime,
-                            onPressed: _skipSegments,
-                          ),
-                        if (showProgress)
-                          PlaybackActionButton(
-                            size: 48,
-                            tooltip: '播放列表',
-                            label: '列表',
-                            onPressed: _queue,
-                            icon: const Icon(Icons.queue_music_rounded),
-                          ),
-                      ],
+                      ),
                     ),
-                  );
-                },
+                  ),
+                ),
               ),
             );
           }
@@ -2300,11 +2365,11 @@ class _PlayerPanelState extends State<PlayerPanel> {
             Text(
               title,
               textAlign: widePlayer ? TextAlign.center : TextAlign.start,
-              maxLines: 3,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.titleLarge?.copyWith(
-                fontSize: compact ? 18 : 24,
-                height: 1.45,
+                fontSize: compact ? 17 : 20,
+                height: 1.32,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -2312,113 +2377,137 @@ class _PlayerPanelState extends State<PlayerPanel> {
                 (track.albumId.isNotEmpty ||
                     track.album.isNotEmpty ||
                     artist.isNotEmpty)) ...[
-              SizedBox(height: compact ? 4 : 10),
-              if (track.albumId.isNotEmpty)
-                TextButton(
-                  key: const ValueKey('playerAlbumLink'),
-                  onPressed: () {
-                    AppLog.instance.trace(
-                      "lib/pages/player_panel.dart::_PlayerPanelState.build.closure#1.closure#3",
-                    );
-                    _openAlbum(track.albumId);
-                  },
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    alignment: widePlayer
-                        ? Alignment.center
-                        : Alignment.centerLeft,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: AdaptiveText(
-                          track.album.isEmpty ? '查看专辑' : track.album,
-                          style: theme.textTheme.bodySmall,
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 6,
+                runSpacing: 2,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: widePlayer ? WrapAlignment.center : WrapAlignment.start,
+                children: [
+                  if (track.albumId.isNotEmpty)
+                    InkWell(
+                      key: const ValueKey('playerAlbumLink'),
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () {
+                        AppLog.instance.trace(
+                          "lib/pages/player_panel.dart::_PlayerPanelState.build.closure#1.closure#3",
+                        );
+                        _openAlbum(track.albumId);
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 220),
+                              child: AdaptiveText(
+                                track.album.isEmpty ? '查看专辑' : track.album,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colors.primary,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 16,
+                              color: colors.primary,
+                            ),
+                          ],
                         ),
                       ),
-                      const Icon(Icons.chevron_right, size: 18),
-                    ],
-                  ),
-                )
-              else if (track.album.isNotEmpty)
-                AdaptiveText(
-                  track.album,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-              if (artist.isNotEmpty)
-                Tooltip(
-                  message: '查看主播：$artist',
-                  child: TextButton(
-                    key: const ValueKey('playerAnchorLink'),
-                    onPressed: () {
-                      AppLog.instance.trace(
-                        'lib/pages/player_panel.dart::_PlayerPanelState.build.closure#1.closure#4',
-                      );
-                      final runtime = _runtime;
-                      final accountIdentity = runtime.player.libraryIdentity;
-                      _navigator.push(
-                        MaterialPageRoute<void>(
-                          settings: const RouteSettings(
-                            name: AnchorPage.routeName,
-                          ),
-                          builder: (_) {
-                            AppLog.instance.trace(
-                              'lib/pages/player_panel.dart::_PlayerPanelState.build.closure#1.closure#4.closure#1',
-                            );
-                            return AnchorPage(
-                              runtime: runtime,
-                              uid: anchorUid,
-                              trackId: track.id,
-                              initialName: artist,
-                              accountIdentity: accountIdentity,
-                            );
-                          },
-                        ),
-                      );
-                    },
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      alignment: widePlayer
-                          ? Alignment.center
-                          : Alignment.centerLeft,
+                    )
+                  else if (track.album.isNotEmpty)
+                    AdaptiveText(
+                      track.album,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        ExcludeSemantics(
-                          child: ClipOval(
-                            child: CoverImage(
-                              uri: creatorAlbum?.anchorAvatarUrl,
-                              size: 28,
+                  if (artist.isNotEmpty) ...[
+                    if (track.albumId.isNotEmpty || track.album.isNotEmpty)
+                      Text(
+                        '·',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    InkWell(
+                      key: const ValueKey('playerAnchorLink'),
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () {
+                        AppLog.instance.trace(
+                          'lib/pages/player_panel.dart::_PlayerPanelState.build.closure#1.closure#4',
+                        );
+                        final runtime = _runtime;
+                        final accountIdentity = runtime.player.libraryIdentity;
+                        _navigator.push(
+                          MaterialPageRoute<void>(
+                            settings: const RouteSettings(
+                              name: AnchorPage.routeName,
                             ),
+                            builder: (_) {
+                              AppLog.instance.trace(
+                                'lib/pages/player_panel.dart::_PlayerPanelState.build.closure#1.closure#4.closure#1',
+                              );
+                              return AnchorPage(
+                                runtime: runtime,
+                                uid: anchorUid,
+                                trackId: track.id,
+                                initialName: artist,
+                                accountIdentity: accountIdentity,
+                              );
+                            },
+                          ),
+                        );
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Text(
+                          artist,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            artist,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
+                  ],
+                ],
+              ),
             ],
           ],
         );
         final quickControls = Wrap(
           alignment: WrapAlignment.center,
-          spacing: 4,
-          runSpacing: 4,
+          spacing: 8,
+          runSpacing: 12,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
+            PlaybackActionButton(
+              onPressed: track == null || _busy || _cancelling
+                  ? null
+                  : () {
+                      Navigator.of(context).pop();
+                      _act(() async {
+                        final savedPosition = player.position;
+                        await player.bookmark();
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                '已添加书签 · ${playbackTime(savedPosition)}',
+                              ),
+                            ),
+                          );
+                        }
+                      });
+                    },
+              icon: const Icon(Icons.bookmark_add_outlined, size: 20),
+              label: '书签',
+            ),
             PlaybackModeButton(runtime: _runtime),
             PlaybackSpeedControl(
               key: ValueKey((_runtime, track?.id)),
@@ -2445,52 +2534,67 @@ class _PlayerPanelState extends State<PlayerPanel> {
             ),
           ],
         );
-        final contentActions = Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 4,
-          runSpacing: 4,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        void openMoreControls() {
+          showModalBottomSheet<void>(
+            context: context,
+            backgroundColor: Colors.transparent,
+            builder: (sheetContext) => SafeArea(
+              top: false,
+              minimum: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+              child: LiquidGlassSurface(
+                tone: GlassTone.elevated,
+                sigma: 24,
+                edge: GlassEdge.none,
+                borderRadius: BorderRadius.circular(28),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(999),
+                        color: colors.onSurfaceVariant.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      '播放控制',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    quickControls,
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+        final contentActions = Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
             _likeControl(track),
             _favoriteControl(track),
             PlaybackActionButton(
-              onPressed: track == null || _busy || _cancelling
-                  ? null
-                  : () {
-                      AppLog.instance.trace(
-                        "lib/pages/player_panel.dart::_PlayerPanelState.build.closure#1.closure#6",
-                      );
-                      _act(() async {
-                        AppLog.instance.trace(
-                          "lib/pages/player_panel.dart::_PlayerPanelState.build.closure#1.closure#6.closure#1",
-                        );
-
-                        final savedPosition = player.position;
-                        await player.bookmark();
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                '已添加书签 · ${playbackTime(savedPosition)}',
-                              ),
-                            ),
-                          );
-                        }
-                      });
-                    },
-              icon: const Icon(Icons.bookmark_add_outlined, size: 20),
-              label: '书签',
-            ),
-            PlaybackActionButton(
               onPressed: _queue,
               icon: const Icon(Icons.queue_music_rounded, size: 20),
               label: '播放列表',
+            ),
+            PlaybackActionButton(
+              key: const ValueKey('playerMoreControls'),
+              onPressed: openMoreControls,
+              icon: const Icon(Icons.more_horiz_rounded, size: 20),
+              label: '更多',
             ),
           ],
         );
         final progress = Column(
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 _button(
                   '快退',
@@ -2501,7 +2605,19 @@ class _PlayerPanelState extends State<PlayerPanel> {
                     '←',
                   ),
                 ),
-                Expanded(child: seekSlider()),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: MagneticRulerProgress(
+                    position: position,
+                    duration: max,
+                    formatTime: playbackTime,
+                    onSeek: (target) {
+                      if (track == null) return;
+                      unawaited(player.seek(target));
+                    },
+                  ),
+                ),
+                const SizedBox(width: 4),
                 _button(
                   '快进',
                   Icons.forward_rounded,
@@ -2510,28 +2626,15 @@ class _PlayerPanelState extends State<PlayerPanel> {
                 ),
               ],
             ),
-            DefaultTextStyle(
-              style: (theme.textTheme.bodySmall ?? const TextStyle()).copyWith(
-                color: colors.onSurfaceVariant,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(playbackTime(position)),
-                  Text(playbackTime(max)),
-                ],
-              ),
-            ),
           ],
         );
         final controls = Padding(
           padding: EdgeInsets.symmetric(
             vertical: compact
-                ? 8
+                ? 4
                 : widePlayer
-                ? 12
-                : 20,
+                ? 6
+                : 8,
           ),
           child: Wrap(
             alignment: WrapAlignment.center,
@@ -2591,57 +2694,76 @@ class _PlayerPanelState extends State<PlayerPanel> {
               ),
           ],
         );
-        final page = Scaffold(
-          appBar: AppHeader(
-            leading: IconButton(
-              tooltip: '收起播放器',
-              onPressed: () {
-                AppLog.instance.trace(
-                  "lib/pages/player_panel.dart::_PlayerPanelState.build.closure#1.closure#8",
-                );
-                Navigator.of(context).maybePop();
+        final page = XMAirBackdrop(
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            appBar: PreferredSize(
+            preferredSize: const Size.fromHeight(kToolbarHeight),
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onVerticalDragEnd: (details) {
+                if ((details.primaryVelocity ?? 0) > 280) {
+                  unawaited(_navigator.maybePop<void>());
+                }
               },
-              icon: const Icon(Icons.keyboard_arrow_down_rounded),
-            ),
-            title: const Text('正在收听'),
-            centerTitle: true,
-            actions: [
-              IconButton(
-                tooltip: '播放设置',
-                onPressed: _settings,
-                icon: const Icon(Icons.settings_outlined),
+              child: AppHeader(
+                leading: IconButton(
+                  tooltip: '收起播放器',
+                  onPressed: () {
+                    AppLog.instance.trace(
+                      "lib/pages/player_panel.dart::_PlayerPanelState.build.closure#1.closure#8",
+                    );
+                    Navigator.of(context).maybePop();
+                  },
+                  icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                ),
+                title: const Text('正在收听'),
+                centerTitle: true,
+                actions: [
+                  IconButton(
+                    tooltip: '播放设置',
+                    onPressed: _settings,
+                    icon: const Icon(Icons.settings_outlined),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
           body: SafeArea(
             top: false,
             child: Column(
               children: [
-                AppTabStrip(
-                  key: const ValueKey('playerContentTabs'),
-                  children: [
-                    for (final (index, label) in [
-                      if (_paneCount == 1) (0, '播放'),
-                      if (_hasManuscript) (1, '文稿'),
-                      (2, '评论'),
-                      (3, '播放列表'),
-                    ])
-                      AppTabButton(
-                        key: ValueKey(index),
-                        label: label,
-                        selected:
-                            (_paneCount == 2
-                                ? _secondaryPage
-                                : _selectedPage) ==
-                            index,
-                        onPressed: () {
-                          AppLog.instance.trace(
-                            "lib/pages/player_panel.dart::_PlayerPanelState.build.closure#1.closure#9",
-                          );
-                          _selectPage(index);
-                        },
-                      ),
-                  ],
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+                  child: AppTabStrip(
+                    key: const ValueKey('playerContentTabs'),
+                    children: [
+                      for (final (index, label) in [
+                        if (_paneCount == 1) (0, '播放'),
+                        if (_hasManuscript) (1, '文稿'),
+                        (2, '评论'),
+                        (3, '播放列表'),
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: AppTabButton(
+                            key: ValueKey(index),
+                            label: label,
+                            selected:
+                                (_paneCount == 2
+                                    ? _secondaryPage
+                                    : _selectedPage) ==
+                                index,
+                            onPressed: () {
+                              AppLog.instance.trace(
+                                "lib/pages/player_panel.dart::_PlayerPanelState.build.closure#1.closure#9",
+                              );
+                              _selectPage(index);
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
                 Expanded(
                   child: LayoutBuilder(
@@ -2667,47 +2789,112 @@ class _PlayerPanelState extends State<PlayerPanel> {
                               "lib/pages/player_panel.dart::_PlayerPanelState.build.closure#1.closure#10.closure#1",
                             );
                             final textHeight = MediaQuery.textScalerOf(context)
-                                .scale(56);
+                                .scale(44);
                             final coverSize = math.min(
-                              widePlayer ? 260.0 : 280.0,
+                              widePlayer ? 270.0 : 268.0,
                               math.min(
                                 constraints.maxWidth - 64,
                                 math.max(
-                                  120.0,
+                                  140.0,
                                   constraints.maxHeight -
-                                      480 -
+                                      370 -
                                       textHeight -
-                                      (sleep == null ? 0 : 48),
+                                      (sleep == null ? 0 : 44),
                                 ),
                               ),
                             );
-                            return SingleChildScrollView(
-                              key: const PageStorageKey('playerPlayback'),
-                              primary: false,
-                              child: Center(
-                                child: ConstrainedBox(
-                                  constraints: BoxConstraints(
-                                    maxWidth: widePlayer ? 560 : 680,
-                                    minHeight: constraints.maxHeight,
-                                  ),
-                                  child: Padding(
-                                    padding: EdgeInsets.all(compact ? 8 : 16),
-                                    child: Column(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceEvenly,
-                                      children: [
-                                        metadata,
-                                        const SizedBox(height: 8),
-                                        if (!compact) ...[
-                                          _cover(coverUrl, coverSize),
+                            return NotificationListener<ScrollNotification>(
+                              onNotification: (notification) {
+                                if (!widget.expanded ||
+                                    _paneCount != 1 ||
+                                    _selectedPage != 0 ||
+                                    notification.depth != 0) {
+                                  return false;
+                                }
+                                if (notification is ScrollStartNotification) {
+                                  _playerDismissOverscroll = 0;
+                                } else if (notification
+                                        is OverscrollNotification &&
+                                    notification.metrics.pixels <=
+                                        notification.metrics.minScrollExtent &&
+                                    notification.overscroll < 0) {
+                                  _playerDismissOverscroll +=
+                                      -notification.overscroll;
+                                } else if (notification
+                                    is ScrollEndNotification) {
+                                  if (_playerDismissOverscroll >= 72) {
+                                    _playerDismissOverscroll = 0;
+                                    unawaited(
+                                      _navigator.maybePop<void>().then((_) {}),
+                                    );
+                                  } else {
+                                    _playerDismissOverscroll = 0;
+                                  }
+                                }
+                                return false;
+                              },
+                              child: SingleChildScrollView(
+                                key: const PageStorageKey('playerPlayback'),
+                                primary: false,
+                                physics: const AlwaysScrollableScrollPhysics(),
+                                child: Center(
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxWidth: widePlayer ? 560 : 680,
+                                      minHeight: constraints.maxHeight,
+                                    ),
+                                    child: Padding(
+                                      padding: EdgeInsets.fromLTRB(
+                                        compact ? 10 : 16,
+                                        compact ? 4 : 8,
+                                        compact ? 10 : 16,
+                                        compact ? 8 : 12,
+                                      ),
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          if (!compact)
+                                            Padding(
+                                              padding: const EdgeInsets.only(
+                                                top: 4,
+                                                bottom: 8,
+                                              ),
+                                              child: XMAirArtwork(
+                                                url: coverUrl,
+                                                size: coverSize,
+                                                radius: 26,
+                                                glowIntensity: 1.35,
+                                              ),
+                                            ),
+                                          metadata,
                                           const SizedBox(height: 8),
+                                          LiquidGlassSurface(
+                                            tone: GlassTone.elevated,
+                                            sigma: 20,
+                                            edge: GlassEdge.none,
+                                            borderRadius: BorderRadius.circular(
+                                              28,
+                                            ),
+                                            padding: const EdgeInsets.fromLTRB(
+                                              12,
+                                              10,
+                                              12,
+                                              10,
+                                            ),
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                controls,
+                                                progress,
+                                                const SizedBox(height: 6),
+                                                contentActions,
+                                              ],
+                                            ),
+                                          ),
+                                          footer,
                                         ],
-                                        controls,
-                                        progress,
-                                        contentActions,
-                                        quickControls,
-                                        footer,
-                                      ],
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -2791,6 +2978,7 @@ class _PlayerPanelState extends State<PlayerPanel> {
                 ),
               ],
             ),
+          ),
           ),
         );
         return _withKeyboard(page);

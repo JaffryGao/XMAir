@@ -43,7 +43,7 @@ class DesktopTray {
           throw StateError('Tray creation failed');
         }
         icon.icon = image;
-        icon.setTooltip('XMPlus');
+        icon.setTooltip('XMAir');
         _listener = icon.addListener((event) {
           AppLog.instance.trace(
             "lib/services/desktop_tray.dart::DesktopTray.ensureReady.closure#1",
@@ -117,7 +117,7 @@ class DesktopTray {
     final state = (title, playing, loading, playPauseEnabled, nextEnabled);
     if (_state == state) return;
     _state = state;
-    _icon!.setTooltip(title.isEmpty ? 'XMPlus' : 'XMPlus · $title');
+    _icon!.setTooltip(title.isEmpty ? 'XMAir' : 'XMAir · $title');
     _playItem!
       ..label = loading
           ? '取消加载'

@@ -293,7 +293,9 @@ class ConfigArchive {
       }
       _validate(payload, names);
     } catch (_) {
-      throw const ConfigArchiveException('备份无效、已损坏，或超过 64 MiB；仅支持 XMPlus 备份');
+      throw const ConfigArchiveException(
+        '备份无效、已损坏，或超过 64 MiB；请选择 XMAir 或 XMPlus 备份',
+      );
     }
     // No mutation, SMS, claim or report: candidate verification is config only.
     final account = payload['account.json'] as Map?;

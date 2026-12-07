@@ -375,7 +375,7 @@ class _LogUploadDialogState extends State<_LogUploadDialog> {
     });
     try {
       if (!await launchUrl(
-        Uri.parse('https://github.com/teikengstudio/XMPlus/issues'),
+        Uri.parse('https://github.com/JaffryGao/XMAir/issues'),
         mode: LaunchMode.externalApplication,
       )) {
         throw StateError('无法打开浏览器');
