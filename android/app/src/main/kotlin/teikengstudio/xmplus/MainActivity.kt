@@ -143,6 +143,10 @@ class MainActivity : AudioServiceActivity() {
                             }
                         }
                         "claimLogUploadPrompt" -> result.success(XMPlusApplication.claimLogUploadPrompt())
+                        "moveToBackground" -> {
+                            moveTaskToBack(true)
+                            result.success(null)
+                        }
                         "exportLogSnapshot" -> {
                             if (pendingLogExport != null) {
                                 result.error("log_export_pending", "日志导出尚未结束", null)

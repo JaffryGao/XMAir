@@ -280,4 +280,11 @@ class AndroidPlatform {
     );
     return _channel.invokeMethod<void>('installUpdate', {'path': path});
   }
+
+  static Future<void> moveToBackground() {
+    AppLog.instance.trace(
+      "lib/services/android_platform.dart::AndroidPlatform.moveToBackground",
+    );
+    return _invoke<void>('moveToBackground');
+  }
 }
