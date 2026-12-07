@@ -238,7 +238,7 @@ ThemeData getThemeData({
 }) {
   AppLog.instance.trace("lib/common/theme.dart::getThemeData");
 
-  const fontFamily = 'HarmonyOS Sans SC';
+  const String? fontFamily = null;
   final dark = brightness == Brightness.dark;
   final isOled = brightness == Brightness.dark && oledBlack;
   var colorScheme = ColorScheme.fromSeed(
@@ -276,7 +276,6 @@ ThemeData getThemeData({
   return ThemeData(
     useMaterial3: true,
     colorScheme: colorScheme,
-    fontFamily: fontFamily,
     scaffoldBackgroundColor: colorScheme.surface,
     canvasColor: colorScheme.surface,
     materialTapTargetSize: MaterialTapTargetSize.padded,
