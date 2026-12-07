@@ -254,7 +254,7 @@ class UpdateService extends ChangeNotifier {
     );
     return packageInfo == null
         ? '正在读取版本…'
-        : '${packageInfo!.version}${packageInfo!.buildNumber.isEmpty ? '' : '+${packageInfo!.buildNumber}'}';
+        : packageInfo!.version;
   }
 
   void _changed() {
