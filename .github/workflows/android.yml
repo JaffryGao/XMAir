@@ -64,7 +64,7 @@ jobs:
       SENTRY_ORG: ${{ vars.SENTRY_ORG }}
       SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-      SENTRY_UPLOAD_SYMBOLS: ${{ vars.SENTRY_DSN != '' && secrets.SENTRY_AUTH_TOKEN != '' && 'true' || 'false' }}
+      SENTRY_UPLOAD_SYMBOLS: ${{ vars.SENTRY_DSN != '' && 'true' || 'false' }}
       SENTRY_ENVIRONMENT: production
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -145,7 +145,7 @@ jobs:
           flutter build apk --release --split-per-abi --no-pub "${sentry_args[@]}"
           flutter build apk --release --no-pub "${sentry_args[@]}"
       - name: Upload Android debug symbols
-        if: ${{ vars.SENTRY_DSN != '' && secrets.SENTRY_AUTH_TOKEN != '' }}
+        if: vars.SENTRY_DSN != '' && env.SENTRY_AUTH_TOKEN != ''
         env:
           SENTRY_RELEASE: ${{ steps.version.outputs.release }}
           SENTRY_DIST: ${{ steps.version.outputs.dist }}
