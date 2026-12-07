@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../services/app_log.dart';
-import 'liquid_glass_surface.dart';
 
 /// Keeps short player tasks over the current page on both phones and desktops.
 Future<T?> showLocalPanel<T>({
@@ -31,52 +30,70 @@ Future<T?> showLocalPanel<T>({
     AppLog.instance.trace(
       "lib/common/widgets/local_panel.dart::showLocalPanel.frame",
     );
-    return LiquidGlassSurface(
-      tone: GlassTone.elevated,
-      sigma: 24,
-      edge: GlassEdge.top,
-      borderRadius: BorderRadius.circular(24),
-      child: Material(
-        type: MaterialType.transparency,
-        child: Column(
-          children: [
-            if (showHeader) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 10, 8, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: dark
+            ? (theme.scaffoldBackgroundColor == Colors.black
+                  ? const Color(0xFF161616)
+                  : colors.surfaceContainerHigh)
+            : Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: colors.outlineVariant.withValues(alpha: dark ? 0.28 : 0.42),
+          width: 0.9,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dark ? 0.36 : 0.12),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(
+            children: [
+              if (showHeader) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 8, 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
-                    ),
-                    IconButton(
-                      tooltip: '收起$title',
-                      onPressed: () {
-                        AppLog.instance.trace(
-                          "lib/common/widgets/local_panel.dart::showLocalPanel.frame.closure#1",
-                        );
-                        Navigator.of(context).maybePop();
-                      },
-                      icon: Icon(
-                        MediaQuery.sizeOf(context).width >= 700
-                            ? Icons.close_rounded
-                            : Icons.keyboard_arrow_down_rounded,
+                      IconButton(
+                        tooltip: '收起$title',
+                        onPressed: () {
+                          AppLog.instance.trace(
+                            "lib/common/widgets/local_panel.dart::showLocalPanel.frame.closure#1",
+                          );
+                          Navigator.of(context).maybePop();
+                        },
+                        icon: Icon(
+                          MediaQuery.sizeOf(context).width >= 700
+                              ? Icons.close_rounded
+                              : Icons.keyboard_arrow_down_rounded,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              Divider(
-                height: 1,
-                color: colors.onSurface.withValues(alpha: dark ? 0.08 : 0.06),
-              ),
+                Divider(
+                  height: 1,
+                  color: colors.onSurface.withValues(alpha: dark ? 0.08 : 0.06),
+                ),
+              ],
+              Expanded(child: builder(context)),
             ],
-            Expanded(child: builder(context)),
-          ],
+          ),
         ),
       ),
     );

@@ -2,10 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'liquid_glass_surface.dart';
-
-/// Unified liquid-glass dialog matching XMAir's surface language and
-/// high-contrast typography.
+/// Unified modal dialog matching XMAir's rounded geometry and
+/// high-contrast typography without translucent bleed-through.
 class XMAirDialog extends StatelessWidget {
   const XMAirDialog({
     this.icon,
@@ -54,136 +52,154 @@ class XMAirDialog extends StatelessWidget {
         maxWidth: math.min(maxWidth, viewSize.width - 32),
         maxHeight: maxHeight,
       ),
-      child: LiquidGlassSurface(
-        tone: GlassTone.elevated,
-        sigma: 24,
-        edge: GlassEdge.top,
-        borderRadius: BorderRadius.circular(28),
-        child: Material(
-          type: MaterialType.transparency,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (hasHeader)
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    22,
-                    22,
-                    22,
-                    content == null ? 10 : 8,
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      if (icon != null) ...[
-                        icon!,
-                        const SizedBox(width: 14),
-                      ],
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (title != null)
-                              DefaultTextStyle(
-                                style:
-                                    (theme.textTheme.titleLarge ??
-                                            const TextStyle(fontSize: 20))
-                                        .copyWith(
-                                          fontWeight: FontWeight.w600,
-                                          color: colors.onSurface,
-                                          height: 1.25,
-                                        ),
-                                child: title!,
-                              ),
-                            if (subtitle != null) ...[
-                              const SizedBox(height: 4),
-                              DefaultTextStyle(
-                                style:
-                                    (theme.textTheme.bodySmall ??
-                                            const TextStyle(fontSize: 12))
-                                        .copyWith(
-                                          color: colors.onSurfaceVariant,
-                                        ),
-                                child: subtitle!,
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              if (content != null)
-                Flexible(
-                  fit: FlexFit.loose,
-                  child: scrollable
-                      ? SingleChildScrollView(
-                          padding: hasHeader
-                              ? contentPadding
-                              : const EdgeInsets.fromLTRB(22, 22, 22, 18),
-                          child: DefaultTextStyle(
-                            style:
-                                (theme.textTheme.bodyMedium ??
-                                        const TextStyle(fontSize: 14))
-                                    .copyWith(
-                                      color: colors.onSurface,
-                                      height: 1.48,
-                                    ),
-                            child: content!,
-                          ),
-                        )
-                      : Padding(
-                          padding: hasHeader
-                              ? contentPadding
-                              : const EdgeInsets.fromLTRB(22, 22, 22, 18),
-                          child: DefaultTextStyle(
-                            style:
-                                (theme.textTheme.bodyMedium ??
-                                        const TextStyle(fontSize: 14))
-                                    .copyWith(
-                                      color: colors.onSurface,
-                                      height: 1.48,
-                                    ),
-                            child: content!,
-                          ),
-                        ),
-                ),
-              if (hasFooter) ...[
-                Divider(
-                  height: 1,
-                  color: colors.onSurface.withValues(alpha: dark ? 0.08 : 0.06),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-                  child: Row(
-                    children: [
-                      if (leadingActions.isNotEmpty)
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: dark
+              ? (theme.scaffoldBackgroundColor == Colors.black
+                    ? const Color(0xFF161616)
+                    : colors.surfaceContainerHigh)
+              : Colors.white,
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(
+            color: colors.outlineVariant.withValues(alpha: dark ? 0.28 : 0.42),
+            width: 0.9,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: dark ? 0.42 : 0.14),
+              blurRadius: 28,
+              offset: const Offset(0, 12),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(28),
+          child: Material(
+            type: MaterialType.transparency,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (hasHeader)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      22,
+                      22,
+                      22,
+                      content == null ? 10 : 8,
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        if (icon != null) ...[
+                          icon!,
+                          const SizedBox(width: 14),
+                        ],
                         Expanded(
-                          child: Wrap(
-                            spacing: 4,
-                            runSpacing: 4,
-                            children: leadingActions,
-                          ),
-                        )
-                      else
-                        const Spacer(),
-                      if (actions.isNotEmpty)
-                        Flexible(
-                          flex: leadingActions.isEmpty ? 0 : 2,
-                          child: Wrap(
-                            alignment: WrapAlignment.end,
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: actions,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (title != null)
+                                DefaultTextStyle(
+                                  style:
+                                      (theme.textTheme.titleLarge ??
+                                              const TextStyle(fontSize: 20))
+                                          .copyWith(
+                                            fontWeight: FontWeight.w600,
+                                            color: colors.onSurface,
+                                            height: 1.25,
+                                          ),
+                                  child: title!,
+                                ),
+                              if (subtitle != null) ...[
+                                const SizedBox(height: 4),
+                                DefaultTextStyle(
+                                  style:
+                                      (theme.textTheme.bodySmall ??
+                                              const TextStyle(fontSize: 12))
+                                          .copyWith(
+                                            color: colors.onSurfaceVariant,
+                                          ),
+                                  child: subtitle!,
+                                ),
+                              ],
+                            ],
                           ),
                         ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                if (content != null)
+                  Flexible(
+                    fit: FlexFit.loose,
+                    child: scrollable
+                        ? SingleChildScrollView(
+                            padding: hasHeader
+                                ? contentPadding
+                                : const EdgeInsets.fromLTRB(22, 22, 22, 18),
+                            child: DefaultTextStyle(
+                              style:
+                                  (theme.textTheme.bodyMedium ??
+                                          const TextStyle(fontSize: 14))
+                                      .copyWith(
+                                        color: colors.onSurface,
+                                        height: 1.48,
+                                      ),
+                              child: content!,
+                            ),
+                          )
+                        : Padding(
+                            padding: hasHeader
+                                ? contentPadding
+                                : const EdgeInsets.fromLTRB(22, 22, 22, 18),
+                            child: DefaultTextStyle(
+                              style:
+                                  (theme.textTheme.bodyMedium ??
+                                          const TextStyle(fontSize: 14))
+                                      .copyWith(
+                                        color: colors.onSurface,
+                                        height: 1.48,
+                                      ),
+                              child: content!,
+                            ),
+                          ),
+                  ),
+                if (hasFooter) ...[
+                  Divider(
+                    height: 1,
+                    color: colors.onSurface.withValues(alpha: dark ? 0.08 : 0.06),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                    child: Row(
+                      children: [
+                        if (leadingActions.isNotEmpty)
+                          Expanded(
+                            child: Wrap(
+                              spacing: 4,
+                              runSpacing: 4,
+                              children: leadingActions,
+                            ),
+                          )
+                        else
+                          const Spacer(),
+                        if (actions.isNotEmpty)
+                          Flexible(
+                            flex: leadingActions.isEmpty ? 0 : 2,
+                            child: Wrap(
+                              alignment: WrapAlignment.end,
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: actions,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
