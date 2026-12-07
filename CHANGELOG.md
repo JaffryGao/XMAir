@@ -1,5 +1,10 @@
 # 更新日志
 
+## 1.0.2
+
+- 规范 Release APK 命名（`-android-arm64-v8a` / `-android-armeabi-v7a` / `-android-x86_64` / `-android-universal`），支持关于页检查更新直接应用内下载并调起安装。
+- 同时提供 32 位老设备兼容版与全架构通用版安装包。
+
 ## 1.0.1
 
 - 优化 Android 安装包体积：移除冗余捆绑中文字体资产，采用单架构 `--split-per-abi` Release 构建与符号剥离。
