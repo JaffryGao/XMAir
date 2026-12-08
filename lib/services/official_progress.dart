@@ -238,6 +238,18 @@ class OfficialProgress {
     );
 
     if (_closing || !_enabled() || _running != null) return;
+    final currentClient = _client();
+    if (currentClient == null) return;
+    final hasEligible = _readPending(currentClient.identity).values
+        .whereType<Map>()
+        .any(
+          (entry) =>
+              entry['identity'] == currentClient.identity &&
+              entry['attempted'] != true &&
+              (entry['terminal'] == true ||
+                  _monotonic() - _lastSent >= const Duration(seconds: 30)),
+        );
+    if (!hasEligible) return;
     _running = AppLog.instance
         .runWithErrorScope(() {
           AppLog.instance.trace(
@@ -299,9 +311,25 @@ class OfficialProgress {
     };
   }
 
+  bool get isFlushing => _running != null;
+
+  bool hasPendingNewerThan(String identity, int timestampMs) {
+    final pending = _readPending(identity);
+    for (final entry in pending.values) {
+      if (entry is! Map) continue;
+      if (entry['identity'] != identity) continue;
+      final attempted = entry['attempted'] == true;
+      final endedAt = entry['ended_at_ms'];
+      if (!attempted || (endedAt is int && endedAt >= timestampMs)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /// Failed/possibly delivered records are never replayed by observation,
   /// shutdown or restart. Only an explicit retry=true permits re-submission.
-  Future<void> flush({bool retry = false}) {
+  Future<void> flush({bool retry = false, Duration? readTimeout}) {
     AppLog.instance.trace(
       "lib/services/official_progress.dart::OfficialProgress.flush",
     );
@@ -352,21 +380,6 @@ class OfficialProgress {
           if (!retry && raw['attempted'] == true) continue;
           var entry = _copy(raw);
           try {
-            // Mark even read failures: only explicit retry may repeat this entry.
-            final marked = await _stateLock.synchronized(() async {
-              AppLog.instance.trace(
-                "lib/services/official_progress.dart::OfficialProgress.flush.closure#1.closure#1.closure#1",
-              );
-
-              final current = _copy(_readPending(identity));
-              if (jsonEncode(current[key]) != jsonEncode(entry)) return false;
-              entry = {...entry, 'attempted': true};
-              current[key] = entry;
-              await _savePending(identity, current);
-              return true;
-            });
-            if (!active()) break;
-            if (!marked) continue;
             final track = Track.fromJson(
               entry['track'] as Map<String, dynamic>,
             );
@@ -381,13 +394,40 @@ class OfficialProgress {
               _error = '部分声音缺少专辑信息，已保留待同步记录；其他进度继续同步';
               continue;
             }
-            final official = await history.progress(albumId: album);
+            final official = await history.progress(
+              albumId: album,
+              timeout: readTimeout,
+            );
             if (!active()) break;
-            if (official != null &&
-                (official['updated_at'] as num) * 1000 > ended) {
+            final officialAtMs = official == null
+                ? null
+                : (official['updated_at_ms'] as int? ??
+                      ((official['updated_at'] as num) * 1000).round());
+            if (officialAtMs != null && officialAtMs > ended) {
               await _removeIfUnchanged(identity, key, entry);
               continue;
             }
+            if (official?['incomplete'] == true) {
+              // Read timed out before full history scan; skip write to avoid
+              // overwriting potentially newer progress on another device.
+              continue;
+            }
+            // Mark attempted strictly before the write request so read timeouts
+            // never leave a permanent zombie entry.
+            final marked = await _stateLock.synchronized(() async {
+              AppLog.instance.trace(
+                "lib/services/official_progress.dart::OfficialProgress.flush.closure#1.closure#1.closure#1",
+              );
+
+              final current = _copy(_readPending(identity));
+              if (jsonEncode(current[key]) != jsonEncode(entry)) return false;
+              entry = {...entry, 'attempted': true};
+              current[key] = entry;
+              await _savePending(identity, current);
+              return true;
+            });
+            if (!active()) break;
+            if (!marked) continue;
             await history.sync(track, position, started, ended);
             // Revoking consent blocks new writes, not cleanup of an existing ACK.
             if (!sameClient()) break;

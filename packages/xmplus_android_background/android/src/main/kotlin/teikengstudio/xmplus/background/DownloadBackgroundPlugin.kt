@@ -28,6 +28,7 @@ class DownloadBackgroundPlugin : FlutterPlugin, ActivityAware,
     private lateinit var context: Context
     private lateinit var messenger: BinaryMessenger
     private lateinit var channel: MethodChannel
+    private lateinit var widgetChannel: MethodChannel
     private var activityBinding: ActivityPluginBinding? = null
     private var notificationPermissionResult: MethodChannel.Result? = null
     private val notificationPermissionRequest = 2102
@@ -37,10 +38,20 @@ class DownloadBackgroundPlugin : FlutterPlugin, ActivityAware,
         messenger = binding.binaryMessenger
         channel = MethodChannel(messenger, DownloadForegroundService.CHANNEL)
         channel.setMethodCallHandler(this)
+        widgetChannel = MethodChannel(messenger, WidgetChannelBridge.CHANNEL)
+        widgetChannel.setMethodCallHandler { call, result ->
+            val handler = WidgetChannelBridge.handler
+            if (handler != null) {
+                handler(context, call, result)
+            } else {
+                result.notImplemented()
+            }
+        }
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         channel.setMethodCallHandler(null)
+        widgetChannel.setMethodCallHandler(null)
         detachActivity()
         if (DownloadForegroundService.messenger === messenger) {
             DownloadForegroundService.messenger = null

@@ -8,6 +8,7 @@ import android.provider.DocumentsContract
 import android.content.ClipData
 import android.content.Intent
 import android.os.StatFs
+import android.view.WindowManager
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
@@ -29,6 +30,8 @@ class MainActivity : AudioServiceActivity() {
     private var pendingLogExport: LogExport? = null
     private val updatePermissionRequest = 2104
     private var pendingUpdate: Pair<File, MethodChannel.Result>? = null
+    private var platformChannel: MethodChannel? = null
+    private var pendingLaunchAction: Map<String, String>? = null
 
     private class LogExport(
         val result: MethodChannel.Result,
@@ -43,6 +46,34 @@ class MainActivity : AudioServiceActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestHighestRefreshRate()
+        captureLaunchIntent(intent, dispatchLive = false)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        captureLaunchIntent(intent, dispatchLive = true)
+    }
+
+    private fun captureLaunchIntent(incoming: Intent?, dispatchLive: Boolean) {
+        if (incoming == null) return
+        if ((incoming.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
+        val route = incoming.getStringExtra("xmair_route").orEmpty()
+        val action = incoming.getStringExtra("xmair_action").orEmpty()
+        if (route.isEmpty() && action.isEmpty()) return
+        incoming.removeExtra("xmair_route")
+        incoming.removeExtra("xmair_action")
+        val payload = buildMap {
+            if (route.isNotEmpty()) put("route", route)
+            if (action.isNotEmpty()) put("action", action)
+        }
+        if (dispatchLive && platformChannel != null) {
+            runOnUiThread {
+                platformChannel?.invokeMethod("launchAction", payload)
+            }
+        } else {
+            pendingLaunchAction = payload
+        }
     }
 
     override fun onResume() {
@@ -75,7 +106,9 @@ class MainActivity : AudioServiceActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "teikengstudio.xmplus/platform")
+        val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "teikengstudio.xmplus/platform")
+        platformChannel = channel
+        channel
             .setMethodCallHandler { call, result ->
                 try {
                     when (call.method) {
@@ -147,6 +180,22 @@ class MainActivity : AudioServiceActivity() {
                             moveTaskToBack(true)
                             result.success(null)
                         }
+                        "setKeepScreenOn" -> {
+                            val enabled = call.argument<Boolean>("enabled") ?: false
+                            runOnUiThread {
+                                if (enabled) {
+                                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                                } else {
+                                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                                }
+                            }
+                            result.success(null)
+                        }
+                        "consumePendingLaunchAction" -> {
+                            val pending = pendingLaunchAction
+                            pendingLaunchAction = null
+                            result.success(pending)
+                        }
                         "exportLogSnapshot" -> {
                             if (pendingLogExport != null) {
                                 result.error("log_export_pending", "日志导出尚未结束", null)
@@ -181,27 +230,6 @@ class MainActivity : AudioServiceActivity() {
                     }
                 } catch (error: Exception) {
                     result.error("android_platform", error.message, null)
-                }
-            }
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "teikengstudio.xmplus/widget")
-            .setMethodCallHandler { call, result ->
-                if (call.method != "update") {
-                    result.notImplemented()
-                } else {
-                    try {
-                        XMAirWidgetProvider.updatePlayback(
-                            this,
-                            call.argument<String>("title").orEmpty(),
-                            call.argument<String>("artist").orEmpty(),
-                            call.argument<Boolean>("playing") ?: false,
-                            call.argument<Number>("position")?.toInt() ?: 0,
-                            call.argument<Number>("duration")?.toInt() ?: 0,
-                            call.argument<String>("coverPath")
-                        )
-                        result.success(null)
-                    } catch (error: Exception) {
-                        result.error("widget_update", error.message, null)
-                    }
                 }
             }
         // Keep UI methods on the main queue; FUSE fallback copies can be large.
@@ -440,6 +468,7 @@ class MainActivity : AudioServiceActivity() {
             it.result.error("log_export_destroyed", "Activity 已销毁，日志导出未完成", null)
         }
         pendingLogExport = null
+        platformChannel = null
         super.onDestroy()
     }
 }

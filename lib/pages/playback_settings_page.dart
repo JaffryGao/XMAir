@@ -1068,19 +1068,19 @@ class _PlaybackSettingsPageState extends State<PlaybackSettingsPage> {
       "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState._sync",
     );
 
-    if (value) {
-      final allowed = await showDialog<bool>(
+    if (!value) {
+      final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) {
           AppLog.instance.trace(
             "lib/pages/playback_settings_page.dart::_PlaybackSettingsPageState._sync.closure#1",
           );
           return XMAirDialog(
-            icon: const XMAirDialogBadge(icon: Icons.cloud_upload_outlined),
-            title: const Text('上传收听进度？'),
-            subtitle: const Text('同步到当前账号云端历史'),
+            icon: const XMAirDialogBadge(icon: Icons.cloud_off_outlined),
+            title: const Text('关闭云端进度同步？'),
+            subtitle: const Text('关闭后将停止多端自动续播'),
             content: const XMAirDialogCard(
-              child: Text('开启后，在线与本地播放的进度会自动同步到你的云端收听历史。'),
+              child: Text('关闭后，本机播放进度将不再上传到云端历史，切到其他设备时无法自动接着听。'),
             ),
             actions: [
               TextButton(
@@ -1090,7 +1090,7 @@ class _PlaybackSettingsPageState extends State<PlaybackSettingsPage> {
                   );
                   Navigator.pop(context, false);
                 },
-                child: const Text('取消'),
+                child: const Text('保持开启'),
               ),
               FilledButton(
                 onPressed: () {
@@ -1099,13 +1099,13 @@ class _PlaybackSettingsPageState extends State<PlaybackSettingsPage> {
                   );
                   Navigator.pop(context, true);
                 },
-                child: const Text('开启上传'),
+                child: const Text('确认关闭'),
               ),
             ],
           );
         },
       );
-      if (allowed != true || !mounted) return;
+      if (confirmed != true || !mounted) return;
     }
     await _save('syncHistory', value);
   }
@@ -1282,9 +1282,9 @@ class _PlaybackSettingsPageState extends State<PlaybackSettingsPage> {
                         [
                           SwitchListTile(
                             key: const ValueKey('syncHistory'),
-                            title: const Text('上传云端收听进度'),
-                            subtitle: const Text('自动将收听进度同步到云端历史'),
-                            value: _global['syncHistory'] == true,
+                            title: const Text('多端云同步收听进度'),
+                            subtitle: const Text('自动同步收听集数与断点到云端历史'),
+                            value: resolved.syncHistory,
                             onChanged: _busy ? null : _sync,
                           ),
                           ListTile(

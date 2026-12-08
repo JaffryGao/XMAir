@@ -1,3 +1,6 @@
 <resources>
     <string name="xmair_widget_description">XMAir 播放控制</string>
+    <string name="xmair_widget_small_desc">黑胶圆盘 · 一键播停与直达沉浸模式</string>
+    <string name="xmair_widget_medium_desc">黑胶横条 · 旋转唱片、快退快进与章节进度</string>
+    <string name="xmair_widget_large_desc">黑胶唱机 · 完整唱臂动画、精准时长与五键控播</string>
 </resources>

@@ -278,6 +278,7 @@ class _ListeningPageState extends State<ListeningPage>
   DateTime? _lastHistoryRefreshAt;
   String? _lastPlayerTrackId;
   int _lastPlayerTrackAt = 0;
+  int _lastCloudSyncRevision = 0;
 
   List<T> _merge<T>(
     Iterable<T> items,
@@ -605,9 +606,8 @@ class _ListeningPageState extends State<ListeningPage>
     _libraryRevision = _runtime.libraryRevision;
     _accountAvailable = _signedIn;
     _lastPlayerTrackId = _runtime.player.current?.id;
-    _lastPlayerTrackAt = _lastPlayerTrackId == null
-        ? 0
-        : DateTime.now().millisecondsSinceEpoch;
+    _lastPlayerTrackAt = _runtime.player.lastLocalActivityAt;
+    _lastCloudSyncRevision = _runtime.player.cloudSyncRevision;
     _runtime.addListener(_runtimeChanged);
     _refresh();
   }
@@ -793,12 +793,13 @@ class _ListeningPageState extends State<ListeningPage>
 
     final currentTrackId = _runtime.player.current?.id;
     final trackChanged = currentTrackId != _lastPlayerTrackId;
+    final syncRevision = _runtime.player.cloudSyncRevision;
+    final fromCloudSync = syncRevision != _lastCloudSyncRevision;
+    _lastCloudSyncRevision = syncRevision;
     if (trackChanged) {
       _lastPlayerTrackId = currentTrackId;
-      _lastPlayerTrackAt = currentTrackId == null
-          ? 0
-          : DateTime.now().millisecondsSinceEpoch;
     }
+    _lastPlayerTrackAt = _runtime.player.lastLocalActivityAt;
 
     if (_accountKey != _currentKey || _accountAvailable != _signedIn) {
       _resetAccount();
@@ -806,7 +807,10 @@ class _ListeningPageState extends State<ListeningPage>
       if (_libraryRevision != _runtime.libraryRevision) {
         _libraryRevision = _runtime.libraryRevision;
         _refreshLibrary();
-      } else if (trackChanged && widget.isActive && _activeTabId == 2) {
+      } else if (trackChanged &&
+          !fromCloudSync &&
+          widget.isActive &&
+          _activeTabId == 2) {
         _maybeRefreshHistory(force: true);
       }
       setState(() {
@@ -1541,7 +1545,8 @@ class _ListeningPageState extends State<ListeningPage>
         _ListeningRecord(
           track,
           (raw['position'] as num).toDouble(),
-          ((raw['updated_at'] as num) * 1000).toInt(),
+          raw['updated_at_ms'] as int? ??
+              ((raw['updated_at'] as num) * 1000).round(),
           raw['accountIdentity'] as String,
         ),
       );

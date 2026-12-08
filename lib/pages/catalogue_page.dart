@@ -10,10 +10,10 @@ import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import '../common/widgets/app_scrollbar.dart';
 import '../api/xmly_catalogue.dart';
 import '../api/xmly_client.dart';
+import '../api/xmly_discovery.dart';
 import '../api/xmly_experience.dart';
 import '../api/xmly_history.dart';
 import '../api/xmly_anchor.dart';
-import '../api/xmly_discovery.dart';
 import '../common/widgets/content_paging.dart';
 import '../common/widgets/liquid_glass_surface.dart';
 import '../common/widgets/logged_network_image.dart';
@@ -22,6 +22,7 @@ import '../common/widgets/local_panel.dart';
 import '../models/xmly_models.dart';
 import '../services/app_log.dart';
 import '../services/app_runtime.dart';
+import '../services/catalogue_locator.dart';
 import '../services/download_service.dart';
 import 'album_introduction.dart';
 import 'album_action_bar.dart';
@@ -103,156 +104,6 @@ typedef AlbumPlayback = Future<void> Function(
   int? page,
   Track? track,
 });
-
-int? _trackOrdinal(Track track) {
-  AppLog.instance.trace("lib/pages/catalogue_page.dart::_trackOrdinal");
-  return track.officialPosition ?? xmlyPositive(track.orderNo);
-}
-
-List<int> catalogueHintPages(
-  CatalogueLocationHint hint, {
-  required String albumId,
-  required String trackId,
-  required int total,
-  int pageSize = xmlyAlbumPageSize,
-}) {
-  AppLog.instance.trace('lib/pages/catalogue_page.dart::catalogueHintPages');
-  try {
-    if (xmlyIdentifier(hint.albumId) != xmlyIdentifier(albumId) ||
-        xmlyIdentifier(hint.trackId) != xmlyIdentifier(trackId))
-      return const [];
-  } on XmlyException {
-    return const [];
-  }
-  if (hint.sort != 0 ||
-      hint.page < 1 ||
-      hint.pageSize < 1 ||
-      hint.indexInList < 0 ||
-      hint.indexInList >= hint.pageSize ||
-      total < 1 ||
-      pageSize < 1)
-    return const [];
-  final offset = hint.absoluteOffset;
-  if (offset < 0 || offset >= total) return const [];
-  return {
-    offset ~/ pageSize + 1,
-    (total - 1 - offset) ~/ pageSize + 1,
-  }.toList();
-}
-
-bool cataloguePageContainsTarget(
-  AlbumPage page,
-  String albumId,
-  String trackId,
-) {
-  AppLog.instance.trace(
-    'lib/pages/catalogue_page.dart::cataloguePageContainsTarget',
-  );
-  return page.album.id == albumId &&
-      page.tracks.any((track) {
-        AppLog.instance.trace(
-          'lib/pages/catalogue_page.dart::cataloguePageContainsTarget.closure#1',
-        );
-        return track.id == trackId && track.albumId == albumId;
-      });
-}
-
-Future<AlbumPage> locateCatalogueTarget({
-  required XmlyClient client,
-  required String albumId,
-  required Track target,
-  required bool ascending,
-  required bool Function() isCurrent,
-}) async {
-  AppLog.instance.trace('lib/pages/catalogue_page.dart::locateCatalogueTarget');
-  const missing = XmlyException(
-    'track_position_missing',
-    '无法确定这集在专辑中的位置，请重新定位',
-  );
-  void check() {
-    AppLog.instance.trace(
-      'lib/pages/catalogue_page.dart::locateCatalogueTarget.check',
-    );
-    if (!isCurrent()) throw const XmlyException('request_cancelled', '请求已取消');
-  }
-
-  final pages = <int, AlbumPage>{};
-  Future<AlbumPage> read(int page) async {
-    AppLog.instance.trace(
-      'lib/pages/catalogue_page.dart::locateCatalogueTarget.read',
-    );
-    check();
-    final cached = pages[page];
-    if (cached != null) return cached;
-    final result = await client.album(
-      albumId,
-      page: page,
-      pageSize: xmlyAlbumPageSize,
-      ascending: ascending,
-    );
-    check();
-    if (result.album.id != albumId || result.page != page) throw missing;
-    pages[page] = result;
-    return result;
-  }
-
-  Future<AlbumPage?> ordinalPage(Track track) async {
-    AppLog.instance.trace(
-      'lib/pages/catalogue_page.dart::locateCatalogueTarget.ordinalPage',
-    );
-    final ordinal = _trackOrdinal(track);
-    if (track.id != target.id ||
-        track.albumId != albumId ||
-        ordinal == null ||
-        ordinal > xmlyMaxPage * xmlyAlbumPageSize)
-      return null;
-    var result = await read((ordinal - 1) ~/ xmlyAlbumPageSize + 1);
-    if (ordinal > result.total) return null;
-    if (!ascending)
-      result = await read((result.total - ordinal) ~/ xmlyAlbumPageSize + 1);
-    return cataloguePageContainsTarget(result, albumId, target.id)
-        ? result
-        : null;
-  }
-
-  check();
-  if (target.albumId != albumId) throw missing;
-  if (_trackOrdinal(target) != null) {
-    final result = await ordinalPage(target);
-    if (result != null) return result;
-  } else {
-    try {
-      final hint = await XmlyDiscovery(client)
-          .locateTrack(albumId: albumId, trackId: target.id);
-      check();
-      final first = await read(1);
-      for (final page in catalogueHintPages(
-        hint,
-        albumId: albumId,
-        trackId: target.id,
-        total: first.total,
-      )) {
-        final result = await read(page);
-        if (cataloguePageContainsTarget(result, albumId, target.id))
-          return result;
-      }
-    } catch (error, stack) {
-      check();
-      _recordCatalogueError(
-        'Track location hint unavailable',
-        error,
-        stack,
-        recoverable: true,
-      );
-    }
-  }
-  check();
-  final track = await client.track(target.id);
-  check();
-  final result = await ordinalPage(track);
-  if (result == null) throw missing;
-  return result;
-}
 
 class DiscoveryPage extends StatefulWidget {
   const DiscoveryPage({
@@ -608,7 +459,7 @@ class _DiscoveryPageState extends State<DiscoveryPage>
         if (track.albumId.isEmpty) {
           await widget.runtime.player.playTrack(track);
         } else {
-          final ordinal = _trackOrdinal(track);
+          final ordinal = trackOrdinal(track);
           await (widget.onPlayAlbum ?? widget.runtime.player.playAlbum)(
             track.albumId,
             track.id,
@@ -1581,7 +1432,7 @@ class _AlbumPageViewState extends State<AlbumPageView> {
     var total = _album?.total ?? 0;
     if (total > 0) return total;
     for (final track in _cachedTracks()) {
-      final position = _trackOrdinal(track) ?? 0;
+      final position = trackOrdinal(track) ?? 0;
       if (position > total) total = position;
     }
     return total > 0 ? total : _total;
@@ -1700,19 +1551,25 @@ class _AlbumPageViewState extends State<AlbumPageView> {
     );
     final player = widget.runtime.player;
     final current = player.current;
+    final settings = player.effectiveSettings;
+    ({Track track, double position, int updatedAt, bool fromCloud})? latest;
     if (current != null &&
         current.albumId == widget.albumId &&
         player.playbackIdentity == _client.identity &&
         player.sourceKind.isNotEmpty) {
-      return (
+      final currentAt = player.playing
+          ? DateTime.now().millisecondsSinceEpoch
+          : math.max(
+              _savedProgress(current.id)?.updatedAt ?? 0,
+              player.lastLocalActivityAt,
+            );
+      latest = (
         track: current,
         position: player.position,
-        updatedAt: DateTime.now().millisecondsSinceEpoch,
+        updatedAt: currentAt,
         fromCloud: false,
       );
     }
-    final settings = player.effectiveSettings;
-    ({Track track, double position, int updatedAt, bool fromCloud})? latest;
     if (!settings.disableLocalResume) {
       for (final track in _knownAlbumTracks.values) {
         final saved = _savedProgress(track.id);
@@ -1729,7 +1586,9 @@ class _AlbumPageViewState extends State<AlbumPageView> {
     }
     final cloud = settings.disableCloudResume ? null : _cloudProgress;
     if (cloud != null && cloud['album_id'] == widget.albumId) {
-      final updatedAt = ((cloud['updated_at'] as num) * 1000).toInt();
+      final updatedAt =
+          cloud['updated_at_ms'] as int? ??
+          ((cloud['updated_at'] as num) * 1000).round();
       if (latest == null || updatedAt > latest.updatedAt) {
         latest = (
           track: Track.fromApi({
@@ -1788,9 +1647,7 @@ class _AlbumPageViewState extends State<AlbumPageView> {
     });
     try {
       final currentPlayer = widget.runtime.player;
-      if ((currentPlayer.current?.albumId != albumId ||
-              currentPlayer.playbackIdentity != client.identity ||
-              currentPlayer.sourceKind.isEmpty) &&
+      if (!currentPlayer.playing &&
           !currentPlayer.effectiveSettings.disableCloudResume) {
         await _historyRead;
         if (!active()) return;
@@ -1798,6 +1655,7 @@ class _AlbumPageViewState extends State<AlbumPageView> {
       final record = _continueRecord;
       final player = widget.runtime.player;
       if (record != null &&
+          !record.fromCloud &&
           player.current?.id == record.track.id &&
           player.playbackIdentity == client.identity &&
           player.sourceKind.isNotEmpty) {
@@ -2189,7 +2047,7 @@ class _AlbumPageViewState extends State<AlbumPageView> {
                             _rangeStart ??
                             (_visible.isEmpty
                                 ? 1
-                                : _trackOrdinal(_visible.first) ?? 1);
+                                : trackOrdinal(_visible.first) ?? 1);
                         final selected = position >= first && position <= last;
                         return Semantics(
                           selected: selected,
@@ -2899,6 +2757,14 @@ class _AlbumPageViewState extends State<AlbumPageView> {
                 );
                 return _sameAccount(client, key) && generation == _generation;
               },
+              onHintError: (error, stack) {
+                _recordCatalogueError(
+                  'Track location hint unavailable',
+                  error,
+                  stack,
+                  recoverable: true,
+                );
+              },
             );
           return client.album(
             widget.albumId,
@@ -3314,6 +3180,10 @@ class _AlbumPageViewState extends State<AlbumPageView> {
 
   void _openExpandedPlayer() {
     if (!mounted || widget.inPanel || !Platform.isAndroid) return;
+    if (widget.runtime.openPlayerHandler != null) {
+      widget.runtime.openPlayer();
+      return;
+    }
     final navigator = Navigator.of(context, rootNavigator: true);
     navigator.push(
       PlayerPanelRoute(

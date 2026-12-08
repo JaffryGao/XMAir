@@ -518,6 +518,7 @@ class PlaybackQueue {
     this.albumPage,
     this.albumTotal,
     int? albumPageSize,
+    this.updatedAt,
     Map<String, String> accountIdentities = const {},
   }) : source = source ?? (sourceAlbumId.isEmpty ? 'custom' : 'album'),
        accountIdentities = Map.unmodifiable(accountIdentities),
@@ -553,6 +554,9 @@ class PlaybackQueue {
                 albumTotal! < 0))) {
       throw const FormatException('播放队列分页损坏');
     }
+    if (updatedAt != null && updatedAt! < 0) {
+      throw const FormatException('播放队列损坏');
+    }
     final ids = <String>{};
     for (final track in tracks) {
       if (!ids.add(track.id) ||
@@ -568,7 +572,7 @@ class PlaybackQueue {
       }
     }
   }
-  PlaybackQueue._empty({this.needsRepair = false})
+  PlaybackQueue._empty({this.needsRepair = false, this.updatedAt})
     : tracks = const [],
       accountIdentities = const {},
       cursor = -1,
@@ -587,6 +591,7 @@ class PlaybackQueue {
   /// Last loaded natural ascending page at albumPageSize; total 0 is unknown.
   /// Old paged queues without a size used 50; pre-paging queues omit all three.
   final int? albumPage, albumTotal, albumPageSize;
+  final int? updatedAt;
   final String sourceAlbumId, source;
   final bool needsRepair;
 
@@ -596,7 +601,15 @@ class PlaybackQueue {
     );
 
     if (value is! Map) throw const FormatException('播放队列损坏');
-    if (value.isEmpty) return PlaybackQueue._empty();
+    final hasUpdatedAt = value.containsKey('updatedAt');
+    final rawUpdatedAt = value['updatedAt'];
+    if (hasUpdatedAt && (rawUpdatedAt is! int || rawUpdatedAt < 0)) {
+      throw const FormatException('播放队列损坏');
+    }
+    final int? updatedAt = hasUpdatedAt ? rawUpdatedAt as int : null;
+    if (value.isEmpty || (value.length == 1 && hasUpdatedAt)) {
+      return PlaybackQueue._empty(updatedAt: updatedAt);
+    }
     // Older restore code added only these markers to an otherwise empty queue.
     if (value.length == 3 &&
         value['playing'] == false &&
@@ -639,6 +652,7 @@ class PlaybackQueue {
       albumPage: page as int?,
       albumTotal: total as int?,
       albumPageSize: size as int?,
+      updatedAt: updatedAt,
       accountIdentities: value['accountIdentities'] == null
           ? const {}
           : Map<String, String>.from(value['accountIdentities'] as Map),
@@ -648,7 +662,7 @@ class PlaybackQueue {
   Map<String, dynamic> toJson() {
     AppLog.instance.trace("lib/models/xmly_models.dart::PlaybackQueue.toJson");
     return tracks.isEmpty && sourceAlbumId.isEmpty && source == 'custom'
-        ? {}
+        ? {if (updatedAt != null) 'updatedAt': updatedAt}
         : {
             'tracks': tracks.map((track) {
               AppLog.instance.trace(
@@ -664,6 +678,7 @@ class PlaybackQueue {
             if (albumPage != null) 'albumPage': albumPage,
             if (albumTotal != null) 'albumTotal': albumTotal,
             if (albumPageSize != null) 'albumPageSize': albumPageSize,
+            if (updatedAt != null) 'updatedAt': updatedAt,
           };
   }
 }

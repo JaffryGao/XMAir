@@ -148,6 +148,13 @@ class SystemMediaService extends BaseAudioHandler {
       AppLog.instance.trace(
         "lib/services/system_media_service.dart::SystemMediaService._closeSteps.closure#7",
       );
+      if (Platform.isAndroid) {
+        unawaited(
+          const MethodChannel('teikengstudio.xmplus/widget')
+              .invokeMethod<void>('setServiceActive', {'serviceActive': false})
+              .catchError((_) {}),
+        );
+      }
       return AudioServicePlatform.instance.stopService(
         const StopServiceRequest(),
       );
@@ -158,7 +165,9 @@ class SystemMediaService extends BaseAudioHandler {
   String? _commandError, _nativeError;
   int _publishedAt = -1000;
   int _widgetPublishedAt = 0;
-  Object? _widgetStateKey;
+  Object? _widgetMetadataKey;
+  bool _widgetLastPlaying = false;
+  bool _widgetLastServiceActive = false;
   int _commandRecoveryRevision = 0;
 
   static Duration _seconds(double seconds) {
@@ -307,35 +316,80 @@ class SystemMediaService extends BaseAudioHandler {
     final cached = active && track.albumId.isNotEmpty
         ? _albumCache[track.albumId]
         : null;
+    final widgetCached = track != null && track.albumId.isNotEmpty
+        ? _albumCache[track.albumId]
+        : null;
+    Track? widgetObserved;
+    if (track != null) {
+      for (final candidate in widgetCached?.tracks ?? const <Track>[]) {
+        if (candidate.id == track.id) {
+          widgetObserved = candidate;
+          break;
+        }
+      }
+    }
+    final widgetTitle = track == null
+        ? ''
+        : track.title.isNotEmpty
+        ? track.title
+        : (widgetObserved?.title.isNotEmpty == true
+              ? widgetObserved!.title
+              : '声音 ${track.number}');
+    final widgetArtist = track == null
+        ? ''
+        : track.artist.isNotEmpty
+        ? track.artist
+        : widgetObserved?.artist.isNotEmpty == true
+        ? widgetObserved!.artist
+        : widgetCached?.album.artist ?? '';
+    final widgetAlbum = track == null
+        ? ''
+        : track.album.isNotEmpty
+        ? track.album
+        : widgetObserved?.album.isNotEmpty == true
+        ? widgetObserved!.album
+        : widgetCached?.album.title ?? '';
+    final widgetCoverPath = track != null ? widgetCached?.coverPath : null;
+    final queueList = _player.queue;
+    final cursorIndex = _player.cursor;
+    final episodeLabel =
+        track != null &&
+            queueList.isNotEmpty &&
+            cursorIndex >= 0 &&
+            cursorIndex < queueList.length
+        ? '第 ${cursorIndex + 1} / ${queueList.length} 集'
+        : '';
+    final widgetDurationSeconds = track == null
+        ? 0
+        : ((_player.duration > 0 ? _player.duration : track.duration).isFinite
+              ? (_player.duration > 0 ? _player.duration : track.duration)
+                    .round()
+              : 0);
+
     final metadataKey = (active ? track : null, cached, duration);
     if (_metadataKey != metadataKey) {
       _metadataKey = metadataKey;
       if (!active) {
         mediaItem.add(null);
       } else {
-        Track? observed;
-        for (final candidate in cached?.tracks ?? const <Track>[]) {
-          if (candidate.id == track.id) {
-            observed = candidate;
-            break;
-          }
-        }
         final title = track.title.isNotEmpty
             ? track.title
-            : observed?.title ?? '';
+            : widgetObserved?.title ?? '';
         final artist = track.artist.isNotEmpty
             ? track.artist
-            : observed?.artist.isNotEmpty == true
-            ? observed!.artist
+            : widgetObserved?.artist.isNotEmpty == true
+            ? widgetObserved!.artist
             : cached?.album.artist ?? '';
         final album = track.album.isNotEmpty
             ? track.album
-            : observed?.album.isNotEmpty == true
-            ? observed!.album
+            : widgetObserved?.album.isNotEmpty == true
+            ? widgetObserved!.album
             : cached?.album.title ?? '';
         final artworkUri = cached?.coverPath != null
             ? Uri.file(cached!.coverPath!)
-            : (track.coverUrl ?? observed?.coverUrl ?? cached?.album.coverUrl);
+            : (track.coverUrl ??
+                  widgetObserved?.coverUrl ??
+                  cached?.album.coverUrl);
         mediaItem.add(
           MediaItem(
             id: track.id,
@@ -362,6 +416,50 @@ class SystemMediaService extends BaseAudioHandler {
     final speed = _player.rate.isFinite && _player.rate > 0
         ? _player.rate
         : 1.0;
+    final widgetMetadataKey = (
+      track?.id,
+      widgetTitle,
+      widgetArtist,
+      widgetAlbum,
+      episodeLabel,
+      widgetCoverPath,
+      widgetDurationSeconds,
+      playing,
+      active,
+      _player.seekRevision,
+    );
+    final now = _clock.elapsedMilliseconds;
+    if (Platform.isAndroid &&
+        (_widgetMetadataKey != widgetMetadataKey ||
+            (playing && now - _widgetPublishedAt >= 15000))) {
+      final metadataChanged =
+          _widgetMetadataKey != widgetMetadataKey ||
+          _widgetLastPlaying != playing ||
+          _widgetLastServiceActive != active;
+      _widgetMetadataKey = widgetMetadataKey;
+      _widgetLastPlaying = playing;
+      _widgetLastServiceActive = active;
+      _widgetPublishedAt = now;
+      unawaited(
+        const MethodChannel('teikengstudio.xmplus/widget')
+            .invokeMethod<void>('update', {
+              'title': widgetTitle,
+              'artist': widgetArtist,
+              'album': widgetAlbum,
+              'episodeLabel': episodeLabel,
+              'playing': playing,
+              'serviceActive': active,
+              'metadataChanged': metadataChanged,
+              'position': _player.position.isFinite
+                  ? _player.position.round()
+                  : 0,
+              'duration': widgetDurationSeconds,
+              'coverPath': widgetCoverPath,
+            })
+            .catchError((_) {}),
+      );
+    }
+
     final stateKey = (
       processing,
       playing,
@@ -371,30 +469,8 @@ class SystemMediaService extends BaseAudioHandler {
       duration,
       _player.seekRevision,
     );
-    final now = _clock.elapsedMilliseconds;
     if (_stateKey == stateKey && (!playing || now - _publishedAt < 1000))
       return;
-    if (Platform.isAndroid &&
-        (_widgetStateKey != stateKey || now - _widgetPublishedAt >= 15000)) {
-      _widgetStateKey = stateKey;
-      _widgetPublishedAt = now;
-      unawaited(
-        const MethodChannel('teikengstudio.xmplus/widget')
-            .invokeMethod<void>('update', {
-              'title': active ? track.title : '',
-              'artist': active ? track.artist : '',
-              'playing': playing,
-              'position': _player.position.isFinite
-                  ? _player.position.round()
-                  : 0,
-              'duration': duration?.inSeconds ?? 0,
-              'coverPath': active
-                  ? _albumCache[track.albumId]?.coverPath
-                  : null,
-            })
-            .catchError((_) {}),
-      );
-    }
     _stateKey = stateKey;
     _publishedAt = now;
     var position = active && _player.position.isFinite

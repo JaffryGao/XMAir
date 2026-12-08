@@ -51,7 +51,7 @@
         <receiver
             android:name=".SmallPlayerWidgetProvider"
             android:exported="true"
-            android:label="XMAir 小组件">
+            android:label="XMAir 黑胶圆盘 (2×2)">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -62,13 +62,24 @@
         <receiver
             android:name=".MediumPlayerWidgetProvider"
             android:exported="true"
-            android:label="XMAir 播放组件">
+            android:label="XMAir 黑胶唱机 (4×2)">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/xmair_widget_medium_info" />
+        </receiver>
+        <receiver
+            android:name=".LargePlayerWidgetProvider"
+            android:exported="true"
+            android:label="XMAir 旗舰唱机 (4×4)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/xmair_widget_large_info" />
         </receiver>
         <provider
             android:name="androidx.core.content.FileProvider"

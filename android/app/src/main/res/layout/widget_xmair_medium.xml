@@ -1,88 +1,163 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/widget_root"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_xmair_background"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:padding="14dp">
+    android:clipToOutline="true">
 
     <ImageView
-        android:id="@+id/widget_cover"
-        android:layout_width="64dp"
-        android:layout_height="64dp"
-        android:background="@drawable/widget_xmair_background"
-        android:contentDescription="当前播放封面"
-        android:scaleType="centerCrop"
-        android:src="@mipmap/ic_launcher" />
+        android:id="@+id/widget_backdrop"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0.92"
+        android:contentDescription="@null"
+        android:scaleType="fitXY" />
 
     <LinearLayout
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="12dp"
-        android:layout_weight="1"
-        android:orientation="vertical">
+        android:id="@+id/widget_root"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="10dp">
 
-        <TextView
-            android:id="@+id/widget_title"
-            android:layout_width="match_parent"
+        <!-- Plan 2 half-drawn sleeve + spinning vinyl + metallic tonearm -->
+        <FrameLayout
+            android:layout_width="132dp"
+            android:layout_height="86dp">
+
+            <ImageView
+                android:id="@+id/widget_cover"
+                android:layout_width="132dp"
+                android:layout_height="86dp"
+                android:layout_gravity="center"
+                android:contentDescription="黑胶唱片封面"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_widget_vinyl_preview" />
+
+            <ProgressBar
+                android:id="@+id/widget_vinyl_spin"
+                style="?android:attr/progressBarStyle"
+                android:layout_width="68dp"
+                android:layout_height="68dp"
+                android:layout_gravity="center_vertical|end"
+                android:layout_marginEnd="3dp"
+                android:indeterminate="true"
+                android:indeterminateDrawable="@drawable/vinyl_spin_sheen"
+                android:indeterminateOnly="true"
+                android:visibility="gone" />
+
+            <ImageView
+                android:id="@+id/widget_vinyl_static"
+                android:layout_width="68dp"
+                android:layout_height="68dp"
+                android:layout_gravity="center_vertical|end"
+                android:layout_marginEnd="3dp"
+                android:contentDescription="@null"
+                android:src="@drawable/vinyl_static_sheen"
+                android:visibility="visible" />
+
+            <ImageView
+                android:id="@+id/widget_tonearm"
+                android:layout_width="34dp"
+                android:layout_height="54dp"
+                android:layout_gravity="top|end"
+                android:contentDescription="@null"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_vinyl_tonearm_paused" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="2"
-            android:text="开始收听"
-            android:textColor="@color/widget_text_primary"
-            android:textSize="15sp"
-            android:textStyle="bold" />
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/widget_artist"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="XMAir"
-            android:textColor="@color/widget_text_secondary"
-            android:textSize="12sp" />
+            <TextView
+                android:id="@+id/widget_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="开始收听"
+                android:textColor="@color/widget_text_primary"
+                android:textSize="14sp"
+                android:textStyle="bold" />
 
-        <ProgressBar
-            android:id="@+id/widget_progress"
-            style="?android:attr/progressBarStyleHorizontal"
-            android:layout_width="match_parent"
-            android:layout_height="3dp"
-            android:layout_marginTop="10dp"
-            android:indeterminate="true"
-            android:progressTint="@color/widget_accent"
-            android:progressBackgroundTint="@color/widget_track" />
+            <TextView
+                android:id="@+id/widget_artist"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="XMAir"
+                android:textColor="@color/widget_text_secondary"
+                android:textSize="11sp" />
+
+            <ProgressBar
+                android:id="@+id/widget_progress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="2.5dp"
+                android:layout_marginTop="7dp"
+                android:progressBackgroundTint="@color/widget_track"
+                android:progressTint="@color/widget_accent" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageButton
+                    android:id="@+id/widget_rewind"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:background="@drawable/widget_ripple"
+                    android:contentDescription="快退"
+                    android:padding="6dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_widget_rew"
+                    android:tint="@color/widget_text_primary" />
+
+                <ImageButton
+                    android:id="@+id/widget_play"
+                    android:layout_width="38dp"
+                    android:layout_height="36dp"
+                    android:layout_marginHorizontal="2dp"
+                    android:background="@drawable/widget_ripple"
+                    android:contentDescription="播放或暂停"
+                    android:padding="4dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_widget_play"
+                    android:tint="@color/widget_accent" />
+
+                <ImageButton
+                    android:id="@+id/widget_fast_forward"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:background="@drawable/widget_ripple"
+                    android:contentDescription="快进"
+                    android:padding="6dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_widget_ff"
+                    android:tint="@color/widget_text_primary" />
+
+                <ImageButton
+                    android:id="@+id/widget_next"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:background="@drawable/widget_ripple"
+                    android:contentDescription="下一集"
+                    android:padding="6dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_widget_next"
+                    android:tint="@color/widget_text_primary" />
+            </LinearLayout>
+        </LinearLayout>
     </LinearLayout>
-
-    <ImageButton
-        android:id="@+id/widget_previous"
-        android:layout_width="42dp"
-        android:layout_height="48dp"
-        android:background="?android:attr/selectableItemBackgroundBorderless"
-        android:contentDescription="上一首"
-        android:padding="10dp"
-        android:src="@android:drawable/ic_media_previous"
-        android:tint="@color/widget_text_primary" />
-
-    <ImageButton
-        android:id="@+id/widget_play"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:background="?android:attr/selectableItemBackgroundBorderless"
-        android:contentDescription="播放或暂停"
-        android:padding="10dp"
-        android:src="@android:drawable/ic_media_play"
-        android:tint="@color/widget_accent" />
-
-    <ImageButton
-        android:id="@+id/widget_next"
-        android:layout_width="42dp"
-        android:layout_height="48dp"
-        android:background="?android:attr/selectableItemBackgroundBorderless"
-        android:contentDescription="下一首"
-        android:padding="10dp"
-        android:src="@android:drawable/ic_media_next"
-        android:tint="@color/widget_text_primary" />
-</LinearLayout>
+</FrameLayout>

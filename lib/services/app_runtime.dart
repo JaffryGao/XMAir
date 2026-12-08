@@ -17,6 +17,7 @@ import 'close_sequence.dart';
 import 'album_cache.dart';
 import 'android_background_service.dart';
 import 'auto_download_service.dart';
+import 'cloud_sync_coordinator.dart';
 import 'usage_ledger.dart';
 import '../models/xmly_models.dart';
 import 'download_service.dart';
@@ -177,6 +178,14 @@ class AppRuntime extends ChangeNotifier {
           notifyListeners();
         }
       },
+      isTransitionBlocked: () =>
+          closing || _closed || restoringBackup || restoreNeedsReload,
+    );
+    cloudSync = CloudSyncCoordinator(
+      accounts: accounts,
+      player: player,
+      isBlocked: () =>
+          closing || _closed || restoringBackup || restoreNeedsReload,
     );
     pauseHandlers.add(() {
       AppLog.instance.trace(
@@ -197,6 +206,7 @@ class AppRuntime extends ChangeNotifier {
   late final DownloadService downloads;
   late final AutoDownloadService autoDownloads;
   late final PlayerService player;
+  late final CloudSyncCoordinator cloudSync;
   late final ConfigArchive backupArchive = ConfigArchive(
     storage: storage,
     accounts: accounts,
@@ -237,6 +247,38 @@ class AppRuntime extends ChangeNotifier {
       "lib/services/app_runtime.dart::AppRuntime.exitOnly.get",
     );
     return _release != null;
+  }
+
+  final ValueNotifier<bool> playerImmersiveMode = ValueNotifier<bool>(false);
+  void Function({bool? immersive})? openPlayerHandler;
+
+  void openPlayer({bool? immersive}) {
+    openPlayerHandler?.call(immersive: immersive);
+  }
+
+  void _syncImmersiveModeFromStorage() {
+    final settings = storage.state['settings'];
+    final appearance = settings is Map ? settings['appearance'] : null;
+    final desired =
+        appearance is Map && appearance['playerImmersiveMode'] == true;
+    if (playerImmersiveMode.value != desired) {
+      playerImmersiveMode.value = desired;
+    }
+  }
+
+  Future<void> setPlayerImmersiveMode(bool value) async {
+    if (playerImmersiveMode.value != value) {
+      playerImmersiveMode.value = value;
+    }
+    if (closing || _closed) return;
+    await storage.transaction((state) {
+      final settings = state['settings'] as Map;
+      final appearance = settings.putIfAbsent(
+        'appearance',
+        () => <String, dynamic>{},
+      ) as Map;
+      appearance['playerImmersiveMode'] = value;
+    });
   }
 
   String? lifecycleError;
@@ -308,6 +350,7 @@ class AppRuntime extends ChangeNotifier {
     );
 
     await anonymous.flushUrlCache();
+    _syncImmersiveModeFromStorage();
     await accounts.load();
     await ledger.load();
     await albumCache.load();
@@ -981,6 +1024,7 @@ class AppRuntime extends ChangeNotifier {
           );
         await ledger.load();
         await player.reload();
+        _syncImmersiveModeFromStorage();
         _restoreNeedsReload = false;
         lifecycleError = null;
         AppLog.instance.write(
@@ -1232,6 +1276,7 @@ class AppRuntime extends ChangeNotifier {
       _rewardTimer = null;
       _usageTimer?.cancel();
       _usageTimer = null;
+      cloudSync.close();
       notifyListeners();
       try {
         try {
