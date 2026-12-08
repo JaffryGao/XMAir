@@ -595,70 +595,89 @@ class XMAirArtwork extends StatelessWidget {
       _ => '',
     };
 
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final cachePx = (size * dpr).round().clamp(48, 1024);
     final Widget image = resolvedUrl.isEmpty
         ? fallback
         : Image(
-            image: LoggedNetworkImage(resolvedUrl),
+            image: ResizeImage.resizeIfNeeded(
+              cachePx,
+              cachePx,
+              LoggedNetworkImage(resolvedUrl),
+            ),
             width: size,
             height: size,
             fit: BoxFit.cover,
             errorBuilder: (context, error, stackTrace) => fallback,
           );
 
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        borderRadius: borderRadius,
-        boxShadow: glowIntensity <= 0
-            ? const []
-            : [
-                BoxShadow(
-                  color: glow.withValues(
-                    alpha: (dark ? 0.34 : 0.20) * glowIntensity,
+    final smallCard = size <= 80;
+    return RepaintBoundary(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          borderRadius: borderRadius,
+          boxShadow: glowIntensity <= 0
+              ? const []
+              : smallCard
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(
+                      alpha: (dark ? 0.24 : 0.10) * glowIntensity,
+                    ),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
                   ),
-                  blurRadius: size * 0.28,
-                  spreadRadius: -size * 0.06,
-                  offset: Offset(0, size * 0.08),
-                ),
-                BoxShadow(
-                  color: Colors.black.withValues(
-                    alpha: (dark ? 0.36 : 0.14) * glowIntensity,
+                ]
+              : [
+                  BoxShadow(
+                    color: glow.withValues(
+                      alpha: (dark ? 0.34 : 0.20) * glowIntensity,
+                    ),
+                    blurRadius: size * 0.24,
+                    spreadRadius: -size * 0.06,
+                    offset: Offset(0, size * 0.08),
                   ),
-                  blurRadius: size * 0.18,
-                  offset: Offset(0, size * 0.05),
-                ),
-              ],
-      ),
-      child: ClipRRect(
-        borderRadius: borderRadius,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            image,
-            // Specular inner glass rim
-            IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: borderRadius,
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: dark ? 0.22 : 0.56),
-                    width: 0.9,
+                  BoxShadow(
+                    color: Colors.black.withValues(
+                      alpha: (dark ? 0.36 : 0.14) * glowIntensity,
+                    ),
+                    blurRadius: size * 0.16,
+                    offset: Offset(0, size * 0.05),
                   ),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Colors.white.withValues(alpha: dark ? 0.14 : 0.22),
-                      Colors.transparent,
-                      Colors.black.withValues(alpha: dark ? 0.16 : 0.06),
-                    ],
-                    stops: const [0.0, 0.35, 1.0],
+                ],
+        ),
+        child: ClipRRect(
+          borderRadius: borderRadius,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              image,
+              // Specular inner glass rim
+              IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: borderRadius,
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: dark ? 0.22 : 0.56),
+                      width: 0.9,
+                    ),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Colors.white.withValues(alpha: dark ? 0.14 : 0.22),
+                        Colors.transparent,
+                        Colors.black.withValues(alpha: dark ? 0.16 : 0.06),
+                      ],
+                      stops: const [0.0, 0.35, 1.0],
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

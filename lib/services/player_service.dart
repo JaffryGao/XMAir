@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:synchronized/synchronized.dart';
 import 'package:uuid/uuid.dart';
@@ -237,6 +238,7 @@ class PlayerService {
 
   bool playing = false, buffering = false;
   double position = 0, duration = 0, rate = 1, volume = 100;
+  final ValueNotifier<double> positionListenable = ValueNotifier<double>(0);
   double? _startSeekPosition;
   String? _restoredTrackId;
   double? _restoredPosition;
@@ -438,6 +440,9 @@ class PlayerService {
       "lib/services/player_service.dart::PlayerService._notify",
     );
 
+    if (positionListenable.value != position) {
+      positionListenable.value = position;
+    }
     if (!_changes.isClosed) _changes.add(null);
   }
 
@@ -2894,6 +2899,10 @@ class PlayerService {
         !snapshot.duration.isFinite ||
         snapshot.duration < 0)
       return;
+    final prevPlaying = playing;
+    final prevBuffering = buffering;
+    final prevDuration = duration;
+    final prevAtEnd = _atEnd;
     _setPlaying(snapshot.playing);
     buffering = snapshot.buffering;
     position = snapshot.position;
@@ -2983,10 +2992,20 @@ class PlayerService {
         },
       );
       await _finish();
-    } else {
-      _prefetchNext(snapshot);
+      _notify();
+      return;
     }
-    _notify();
+    _prefetchNext(snapshot);
+    final structureChanged =
+        playing != prevPlaying ||
+        buffering != prevBuffering ||
+        duration != prevDuration ||
+        _atEnd != prevAtEnd;
+    if (structureChanged) {
+      _notify();
+    } else if (positionListenable.value != position) {
+      positionListenable.value = position;
+    }
   }
 
   /// Polls sleep deadlines and persists actual listening progress.

@@ -4,7 +4,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show PredictiveBackEvent;
+import 'package:flutter/services.dart'
+    show PredictiveBackEvent, SystemUiOverlayStyle;
 
 import '../services/app_log.dart';
 import '../services/artwork_palette_service.dart';
@@ -312,6 +313,14 @@ ThemeData getThemeData({
       scrolledUnderElevation: 0,
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
+      systemOverlayStyle:
+          (colorScheme.brightness == Brightness.dark
+                  ? SystemUiOverlayStyle.light
+                  : SystemUiOverlayStyle.dark)
+              .copyWith(
+                statusBarColor: Colors.transparent,
+                systemNavigationBarColor: Colors.transparent,
+              ),
       titleTextStyle: TextStyle(
         fontFamily: fontFamily,
         fontSize: 17,
@@ -478,7 +487,7 @@ ThemeData getThemeData({
       collapsedShape: Border(),
     ),
     listTileTheme: const ListTileThemeData(
-      controlAffinity: ListTileControlAffinity.leading,
+      controlAffinity: ListTileControlAffinity.trailing,
       minTileHeight: 48,
       minVerticalPadding: 10,
       horizontalTitleGap: 12,

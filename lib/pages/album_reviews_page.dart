@@ -348,45 +348,78 @@ class _AlbumReviewsPageState extends State<AlbumReviewsPage> {
                                   '全部 ${result.allCommentsCount ?? result.total}',
                                   style: Theme.of(context).textTheme.titleLarge,
                                 ),
-                                Wrap(
-                                  spacing: 4,
-                                  children: [
-                                    for (final newest in [false, true])
-                                      TextButton(
-                                        onPressed: _busy || _newest == newest
-                                            ? null
-                                            : () {
-                                                AppLog.instance.trace(
-                                                  "lib/pages/album_reviews_page.dart::_AlbumReviewsPageState.build.closure#2.closure#1",
-                                                );
-                                                setState(() {
+                                Container(
+                                  padding: const EdgeInsets.all(3),
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .surfaceContainerHighest
+                                        .withValues(alpha: 0.55),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      for (final newest in [false, true])
+                                        GestureDetector(
+                                          onTap: _busy || _newest == newest
+                                              ? null
+                                              : () {
                                                   AppLog.instance.trace(
-                                                    "lib/pages/album_reviews_page.dart::_AlbumReviewsPageState.build.closure#2.closure#1.closure#1",
+                                                    "lib/pages/album_reviews_page.dart::_AlbumReviewsPageState.build.closure#2.closure#1",
                                                   );
-                                                  _newest = newest;
-                                                  _result = null;
-                                                });
-                                                unawaited(_load(1));
-                                              },
-                                        style: TextButton.styleFrom(
-                                          foregroundColor: Theme.of(context)
-                                              .colorScheme
-                                              .onSurfaceVariant,
-                                          disabledForegroundColor: Theme.of(
-                                            context,
-                                          ).colorScheme.onSurface,
-                                          textStyle: TextStyle(
-                                            fontWeight: _newest == newest
-                                                ? FontWeight.w600
-                                                : FontWeight.normal,
+                                                  setState(() {
+                                                    AppLog.instance.trace(
+                                                      "lib/pages/album_reviews_page.dart::_AlbumReviewsPageState.build.closure#2.closure#1.closure#1",
+                                                    );
+                                                    _newest = newest;
+                                                    _result = null;
+                                                  });
+                                                  unawaited(_load(1));
+                                                },
+                                          child: AnimatedContainer(
+                                            duration: const Duration(
+                                              milliseconds: 180,
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                              vertical: 5,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: _newest == newest
+                                                  ? Theme.of(
+                                                      context,
+                                                    ).colorScheme.surface
+                                                  : Colors.transparent,
+                                              borderRadius:
+                                                  BorderRadius.circular(999),
+                                            ),
+                                            child: Semantics(
+                                              selected: _newest == newest,
+                                              child: Text(
+                                                newest ? '最新' : '综合',
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .labelMedium
+                                                    ?.copyWith(
+                                                      color: _newest == newest
+                                                          ? Theme.of(context)
+                                                                .colorScheme
+                                                                .primary
+                                                          : Theme.of(context)
+                                                                .colorScheme
+                                                                .onSurfaceVariant,
+                                                      fontWeight:
+                                                          _newest == newest
+                                                          ? FontWeight.w700
+                                                          : FontWeight.w500,
+                                                    ),
+                                              ),
+                                            ),
                                           ),
                                         ),
-                                        child: Semantics(
-                                          selected: _newest == newest,
-                                          child: Text(newest ? '最新' : '综合'),
-                                        ),
-                                      ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ],
                             ),
@@ -468,7 +501,9 @@ class _AlbumReviewsPageState extends State<AlbumReviewsPage> {
                           onPage: _load,
                         ),
                       ),
-                    const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                    SliverToBoxAdapter(
+                      child: SizedBox(height: widget.embedded ? 104 : 24),
+                    ),
                   ],
                 );
               },
@@ -521,14 +556,18 @@ class _ReviewOverview extends StatelessWidget {
       ],
     );
     final ratios = [
-      ('推荐', result.recommendedRatio),
-      ('一般', result.neutralRatio),
-      ('不行', result.notRecommendedRatio),
+      ('推荐', result.recommendedRatio, theme.colorScheme.primary),
+      (
+        '一般',
+        result.neutralRatio,
+        theme.colorScheme.secondary.withValues(alpha: 0.72),
+      ),
+      ('不行', result.notRecommendedRatio, theme.colorScheme.outlineVariant),
     ];
     final distribution = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final (label, value) in ratios)
+        for (final (label, value, barColor) in ratios)
           if (value != null)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 5),
@@ -549,9 +588,9 @@ class _ReviewOverview extends StatelessWidget {
                       Expanded(
                         child: LinearProgressIndicator(
                           value: value,
-                          minHeight: 6,
-                          borderRadius: BorderRadius.circular(6),
-                          color: theme.colorScheme.outline,
+                          minHeight: 7,
+                          borderRadius: BorderRadius.circular(999),
+                          color: barColor,
                           backgroundColor:
                               theme.colorScheme.surfaceContainerHighest,
                         ),
@@ -563,63 +602,91 @@ class _ReviewOverview extends StatelessWidget {
             ),
       ],
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (score != null) ...[
-          Text(
-            '推荐值 ${(score * 100).round()}%',
-            style: theme.textTheme.titleLarge,
-          ),
-          const SizedBox(height: 24),
-        ],
-        LayoutBuilder(
-          builder: (context, constraints) {
-            AppLog.instance.trace(
-              "lib/pages/album_reviews_page.dart::_ReviewOverview.build.closure#1",
-            );
-            if (constraints.maxWidth < 340 ||
-                MediaQuery.textScalerOf(context).scale(16) > 22) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  description,
-                  if (hasSummary) const SizedBox(height: 16),
-                  distribution,
-                ],
-              );
-            }
-            return Row(
-              children: [
-                if (hasSummary) ...[
-                  Expanded(flex: 2, child: description),
-                  const SizedBox(width: 24),
-                ],
-                Expanded(flex: 3, child: distribution),
-              ],
-            );
-          },
+    return Container(
+      margin: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.25),
+          width: 0.8,
         ),
-        if (!hasSummary &&
-            ratios.every((entry) {
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (score != null) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  '${(score * 100).round()}%',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: theme.colorScheme.primary,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '听友推荐值',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+          ],
+          LayoutBuilder(
+            builder: (context, constraints) {
               AppLog.instance.trace(
-                "lib/pages/album_reviews_page.dart::_ReviewOverview.build.closure#2",
+                "lib/pages/album_reviews_page.dart::_ReviewOverview.build.closure#1",
               );
-              return entry.$2 == null;
-            }))
-          Wrap(
-            spacing: 16,
-            runSpacing: 8,
-            children: [
-              if (result.albumScore != null)
-                Text('专辑评分 ${result.albumScore!.toStringAsFixed(1)}'),
-              if (result.albumValidScoreNum != null)
-                Text('${result.albumValidScoreNum}人评分'),
-            ],
+              if (constraints.maxWidth < 340 ||
+                  MediaQuery.textScalerOf(context).scale(16) > 22) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    description,
+                    if (hasSummary) const SizedBox(height: 16),
+                    distribution,
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  if (hasSummary) ...[
+                    Expanded(flex: 2, child: description),
+                    const SizedBox(width: 24),
+                  ],
+                  Expanded(flex: 3, child: distribution),
+                ],
+              );
+            },
           ),
-        const SizedBox(height: 24),
-        const Divider(height: 1),
-      ],
+          if (!hasSummary &&
+              ratios.every((entry) {
+                AppLog.instance.trace(
+                  "lib/pages/album_reviews_page.dart::_ReviewOverview.build.closure#2",
+                );
+                return entry.$2 == null;
+              }))
+            Wrap(
+              spacing: 16,
+              runSpacing: 8,
+              children: [
+                if (result.albumScore != null)
+                  Text('专辑评分 ${result.albumScore!.toStringAsFixed(1)}'),
+                if (result.albumValidScoreNum != null)
+                  Text('${result.albumValidScoreNum}人评分'),
+              ],
+            ),
+        ],
+      ),
     );
   }
 }
@@ -1137,17 +1204,8 @@ class _ReviewContentState extends State<_ReviewContent> {
                       style: theme.textTheme.bodySmall?.copyWith(color: muted),
                     ),
                   ),
-                Container(
-                  width: double.infinity,
-                  padding: widget.compact
-                      ? EdgeInsets.zero
-                      : const EdgeInsets.all(12),
-                  decoration: widget.compact
-                      ? null
-                      : BoxDecoration(
-                          color: surface,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 2, bottom: 2),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

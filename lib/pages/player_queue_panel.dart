@@ -269,7 +269,7 @@ class _PlayerQueuePanelState extends State<PlayerQueuePanel> {
                       child: Column(
                         children: [
                           Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            padding: const EdgeInsets.fromLTRB(12, 4, 12, 2),
                             child: Row(
                               children: [
                                 Expanded(
@@ -295,35 +295,84 @@ class _PlayerQueuePanelState extends State<PlayerQueuePanel> {
                                     ],
                                   ),
                                 ),
-                                PlaybackModeButton(runtime: widget.runtime),
-                                IconButton(
-                                  tooltip: '回到当前播放',
-                                  onPressed: player.current == null
-                                      ? null
-                                      : _showCurrent,
-                                  icon: const Icon(
-                                    Icons.my_location_rounded,
-                                    size: 20,
-                                  ),
-                                ),
-                                TextButton(
-                                  onPressed: _busy || _tracks.isEmpty
-                                      ? null
-                                      : () {
-                                          AppLog.instance.trace(
-                                            "lib/pages/player_queue_panel.dart::_PlayerQueuePanelState.build.closure#1.closure#1.closure#1",
-                                          );
-
-                                          setState(() {
-                                            AppLog.instance.trace(
-                                              "lib/pages/player_queue_panel.dart::_PlayerQueuePanelState.build.closure#1.closure#1.closure#1.closure#1",
-                                            );
-                                            _confirmClear = true;
-                                          });
-                                        },
-                                  child: const Text('清空'),
-                                ),
                               ],
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 4, 8, 6),
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  PlaybackModeButton(runtime: widget.runtime),
+                                  IconButton(
+                                    tooltip: '回到当前播放',
+                                    onPressed: player.current == null
+                                        ? null
+                                        : _showCurrent,
+                                    icon: const Icon(
+                                      Icons.my_location_rounded,
+                                      size: 19,
+                                    ),
+                                  ),
+                                  ActionChip(
+                                    key: const ValueKey('reversePlayerQueue'),
+                                    avatar: const Icon(
+                                      Icons.swap_vert_rounded,
+                                      size: 16,
+                                    ),
+                                    label: const Text('倒序'),
+                                    visualDensity: VisualDensity.compact,
+                                    onPressed:
+                                        _busy ||
+                                            (_tracks.length < 2 &&
+                                                player.queueSource != 'album')
+                                        ? null
+                                        : _reverse,
+                                  ),
+                                  if (player.queueSource == 'album' &&
+                                      player.sourceAlbumId.isNotEmpty) ...[
+                                    const SizedBox(width: 6),
+                                    ActionChip(
+                                      label: const Text('检查更新'),
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: _busy
+                                          ? null
+                                          : () {
+                                              AppLog.instance.trace(
+                                                "lib/pages/player_queue_panel.dart::_PlayerQueuePanelState.build.closure#1.closure#1.closure#3",
+                                              );
+                                              _run(() {
+                                                AppLog.instance.trace(
+                                                  "lib/pages/player_queue_panel.dart::_PlayerQueuePanelState.build.closure#1.closure#1.closure#3.closure#1",
+                                                );
+                                                return player.refreshAlbumTail(
+                                                  player.sourceAlbumId,
+                                                );
+                                              });
+                                            },
+                                    ),
+                                  ],
+                                  const SizedBox(width: 6),
+                                  TextButton(
+                                    onPressed: _busy || _tracks.isEmpty
+                                        ? null
+                                        : () {
+                                            AppLog.instance.trace(
+                                              "lib/pages/player_queue_panel.dart::_PlayerQueuePanelState.build.closure#1.closure#1.closure#1",
+                                            );
+
+                                            setState(() {
+                                              AppLog.instance.trace(
+                                                "lib/pages/player_queue_panel.dart::_PlayerQueuePanelState.build.closure#1.closure#1.closure#1.closure#1",
+                                              );
+                                              _confirmClear = true;
+                                            });
+                                          },
+                                    child: const Text('清空'),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                           if (_confirmClear)
@@ -357,48 +406,6 @@ class _PlayerQueuePanelState extends State<PlayerQueuePanel> {
                                 ],
                               ),
                             ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            child: Wrap(
-                              spacing: 8,
-                              children: [
-                                TextButton.icon(
-                                  key: const ValueKey('reversePlayerQueue'),
-                                  onPressed:
-                                      _busy ||
-                                          (_tracks.length < 2 &&
-                                              player.queueSource != 'album')
-                                      ? null
-                                      : _reverse,
-                                  icon: const Icon(
-                                    Icons.swap_vert_rounded,
-                                    size: 20,
-                                  ),
-                                  label: const Text('倒序'),
-                                ),
-                                if (player.queueSource == 'album' &&
-                                    player.sourceAlbumId.isNotEmpty)
-                                  TextButton(
-                                    onPressed: _busy
-                                        ? null
-                                        : () {
-                                            AppLog.instance.trace(
-                                              "lib/pages/player_queue_panel.dart::_PlayerQueuePanelState.build.closure#1.closure#1.closure#3",
-                                            );
-                                            _run(() {
-                                              AppLog.instance.trace(
-                                                "lib/pages/player_queue_panel.dart::_PlayerQueuePanelState.build.closure#1.closure#1.closure#3.closure#1",
-                                              );
-                                              return player.refreshAlbumTail(
-                                                player.sourceAlbumId,
-                                              );
-                                            });
-                                          },
-                                    child: const Text('检查专辑更新'),
-                                  ),
-                              ],
-                            ),
-                          ),
                           if (_error != null)
                             Padding(
                               padding: const EdgeInsets.all(8),
@@ -447,34 +454,40 @@ class _PlayerQueuePanelState extends State<PlayerQueuePanel> {
                                 );
 
                                 final track = _tracks[index];
+                                final isCurrent = index == player.cursor;
+                                final colors = Theme.of(context).colorScheme;
                                 return ListTile(
                                   key: ValueKey('queue:$index:${track.id}'),
-                                  selected: index == player.cursor,
+                                  selected: isCurrent,
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
+                                    borderRadius: BorderRadius.circular(14),
                                   ),
-                                  selectedTileColor: Theme.of(context)
-                                      .colorScheme
-                                      .surfaceContainerHigh,
+                                  selectedTileColor: colors.primaryContainer
+                                      .withValues(alpha: 0.34),
                                   minTileHeight: _rowExtent,
                                   contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
+                                    horizontal: 10,
                                   ),
                                   minVerticalPadding: 4,
-                                  minLeadingWidth: 48,
-                                  horizontalTitleGap: 8,
+                                  minLeadingWidth: 40,
+                                  horizontalTitleGap: 6,
                                   leading: ReorderableDragStartListener(
                                     index: index,
                                     enabled: !_busy,
                                     child: Tooltip(
                                       message: '拖动调整顺序',
                                       child: SizedBox(
-                                        width: 48,
-                                        height: 48,
+                                        width: 40,
+                                        height: 44,
                                         child: Icon(
-                                          index == player.cursor
-                                              ? Icons.graphic_eq
-                                              : Icons.drag_handle,
+                                          isCurrent
+                                              ? Icons.graphic_eq_rounded
+                                              : Icons.drag_indicator_rounded,
+                                          size: isCurrent ? 20 : 18,
+                                          color: isCurrent
+                                              ? colors.primary
+                                              : colors.onSurfaceVariant
+                                                    .withValues(alpha: 0.42),
                                         ),
                                       ),
                                     ),
@@ -485,7 +498,15 @@ class _PlayerQueuePanelState extends State<PlayerQueuePanel> {
                                         : track.title,
                                     style: Theme.of(context)
                                         .textTheme
-                                        .bodyMedium,
+                                        .bodyMedium
+                                        ?.copyWith(
+                                          fontWeight: isCurrent
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
+                                          color: isCurrent
+                                              ? colors.primary
+                                              : colors.onSurface,
+                                        ),
                                   ),
                                   subtitle: track.album.isEmpty
                                       ? null
@@ -493,7 +514,10 @@ class _PlayerQueuePanelState extends State<PlayerQueuePanel> {
                                           track.album,
                                           style: Theme.of(context)
                                               .textTheme
-                                              .bodySmall,
+                                              .bodySmall
+                                              ?.copyWith(
+                                                color: colors.onSurfaceVariant,
+                                              ),
                                         ),
                                   onTap: _busy
                                       ? null
@@ -513,9 +537,13 @@ class _PlayerQueuePanelState extends State<PlayerQueuePanel> {
                                     children: [
                                       IconButton(
                                         tooltip: '下一集播放',
-                                        icon: const Icon(Icons.playlist_play),
-                                        onPressed:
-                                            _busy || index == player.cursor
+                                        icon: Icon(
+                                          Icons.playlist_play_rounded,
+                                          size: 20,
+                                          color: colors.onSurfaceVariant
+                                              .withValues(alpha: 0.72),
+                                        ),
+                                        onPressed: _busy || isCurrent
                                             ? null
                                             : () {
                                                 AppLog.instance.trace(
@@ -531,7 +559,12 @@ class _PlayerQueuePanelState extends State<PlayerQueuePanel> {
                                       ),
                                       IconButton(
                                         tooltip: '移出队列',
-                                        icon: const Icon(Icons.close),
+                                        icon: Icon(
+                                          Icons.close_rounded,
+                                          size: 18,
+                                          color: colors.onSurfaceVariant
+                                              .withValues(alpha: 0.56),
+                                        ),
                                         onPressed: _busy
                                             ? null
                                             : () {

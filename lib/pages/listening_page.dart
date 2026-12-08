@@ -1626,24 +1626,44 @@ class _ListeningPageState extends State<ListeningPage>
     AppLog.instance.trace(
       "lib/pages/listening_page.dart::_ListeningPageState._empty",
     );
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Padding(
       padding: const EdgeInsets.all(28),
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              _query.isEmpty
-                  ? Icons.library_music_outlined
-                  : Icons.search_off_rounded,
-              size: 40,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            Container(
+              width: 68,
+              height: 68,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: colors.primaryContainer.withValues(alpha: 0.5),
+              ),
+              child: Icon(
+                _query.isEmpty
+                    ? Icons.library_music_rounded
+                    : Icons.search_off_rounded,
+                size: 32,
+                color: colors.primary,
+              ),
             ),
             const SizedBox(height: 16),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyLarge,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              _query.isEmpty ? '点击下方图标切换收听记录或前往设置登录账号' : '换个关键词试试看',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
             ),
           ],
         ),
@@ -2690,23 +2710,26 @@ class _ListeningPageState extends State<ListeningPage>
         AppLog.instance.trace(
           "lib/pages/listening_page.dart::_ListeningPageState._libraryHeader.closure#1",
         );
-        final title = Wrap(
-          spacing: 16,
-          runSpacing: 4,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        final title = Row(
           children: [
-            Text(
-              '我的收听',
-              style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                fontSize: 30,
-                fontWeight: FontWeight.w600,
-                height: 1.3,
+            Expanded(
+              child: Text(
+                '我的收听',
+                style: Theme.of(context).textTheme.headlineLarge?.copyWith(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w700,
+                  height: 1.3,
+                ),
               ),
             ),
-            TextButton.icon(
+            FilledButton.tonalIcon(
               key: const ValueKey('followedAnchorsLink'),
               onPressed: _openFollowedAnchors,
-              icon: const Icon(Icons.people_outline, size: 18),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 36),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+              ),
+              icon: const Icon(Icons.people_outline_rounded, size: 17),
               label: const Text('关注的主播'),
             ),
           ],

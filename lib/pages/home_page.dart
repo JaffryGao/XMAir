@@ -438,6 +438,7 @@ class _HomePageState extends State<HomePage> {
           return AlbumPageView(
             runtime: widget.runtime,
             albumId: album.id,
+            initialAlbum: album,
             onDownload: widget.onDownload,
             onPlayAlbum: widget.onPlayAlbum,
           );
@@ -472,68 +473,83 @@ class _HomePageState extends State<HomePage> {
                 child: _discoveryHeader(),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 2, 16, 2),
-                child: Row(
-                  children: [
-                    for (final (index, label)
-                        in const ['推荐', '分类', '排行'].indexed) ...[
-                      if (index > 0) const SizedBox(width: 20),
-                      InkWell(
-                        borderRadius: BorderRadius.circular(10),
-                        onTap: () {
-                          AppLog.instance.trace(
-                            'lib/pages/home_page.dart::_HomePageState.build.closure#1',
-                          );
-                          setState(() {
-                            AppLog.instance.trace(
-                              'lib/pages/home_page.dart::_HomePageState.build.closure#1.closure#1',
-                            );
-                            _section = index;
-                            _visitedSections.add(index);
-                          });
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                            vertical: 4,
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHighest
+                          .withValues(alpha: 0.55),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final (index, label)
+                            in const ['精选', '分类', '排行'].indexed)
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () {
+                              AppLog.instance.trace(
+                                'lib/pages/home_page.dart::_HomePageState.build.closure#1',
+                              );
+                              setState(() {
+                                AppLog.instance.trace(
+                                  'lib/pages/home_page.dart::_HomePageState.build.closure#1.closure#1',
+                                );
+                                _section = index;
+                                _visitedSections.add(index);
+                              });
+                            },
+                            child: AnimatedContainer(
+                              duration: _motionDuration,
+                              curve: Curves.easeOutCubic,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _section == index
+                                    ? Theme.of(context).colorScheme.surface
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(999),
+                                boxShadow: _section == index
+                                    ? [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(
+                                            alpha: 0.06,
+                                          ),
+                                          blurRadius: 6,
+                                          offset: const Offset(0, 1),
+                                        ),
+                                      ]
+                                    : const [],
+                              ),
+                              child: Text(
                                 label,
-                                style: Theme.of(context).textTheme.titleMedium
+                                style: Theme.of(context).textTheme.labelLarge
                                     ?.copyWith(
-                                      fontSize: 15,
+                                      fontSize: 13.5,
                                       fontWeight: _section == index
                                           ? FontWeight.w700
                                           : FontWeight.w500,
                                       color: _section == index
                                           ? Theme.of(
                                               context,
-                                            ).colorScheme.onSurface
+                                            ).colorScheme.primary
                                           : Theme.of(
                                               context,
                                             ).colorScheme.onSurfaceVariant,
                                     ),
                               ),
-                              const SizedBox(height: 3),
-                              AnimatedContainer(
-                                duration: _motionDuration,
-                                curve: Curves.easeOutCubic,
-                                width: _section == index ? 16 : 0,
-                                height: 2.5,
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(999),
-                                  color: Theme.of(context).colorScheme.primary,
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
-                        ),
-                      ),
-                    ],
-                  ],
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -890,12 +906,11 @@ class _HomePageState extends State<HomePage> {
               },
               icon: const Icon(Icons.grid_view_rounded),
             ),
-            if (_section == 0)
-              IconButton(
-                tooltip: '刷新推荐',
-                onPressed: _busy ? null : _loadChannels,
-                icon: const Icon(Icons.refresh_rounded),
-              ),
+            IconButton(
+              tooltip: '刷新频道',
+              onPressed: _busy ? null : _loadChannels,
+              icon: const Icon(Icons.refresh_rounded),
+            ),
           ],
         );
         if (constraints.maxWidth <
