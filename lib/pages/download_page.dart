@@ -1397,13 +1397,14 @@ class _DownloadPageState extends State<DownloadPage> {
                           });
                         },
                       ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          if (!_selectingTasks) ...[
+                      if (visible.isNotEmpty || _selectingTasks) ...[
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (!_selectingTasks) ...[
                             _actionPill(
                               icon: Icons.pause_rounded,
                               label: '暂停全部',
@@ -1574,6 +1575,7 @@ class _DownloadPageState extends State<DownloadPage> {
                           ],
                         ],
                       ),
+                      ],
                       if (_taskFilter.isNotEmpty)
                         Text('匹配 ${visible.length} / 共 ${tasks.length} 个任务'),
                       for (final error in [
@@ -3200,11 +3202,85 @@ class _DownloadPageState extends State<DownloadPage> {
               constraints: const BoxConstraints(maxWidth: 960),
               child: Column(
                 children: [
-                  const TabBar(
-                    tabs: [
-                      Tab(text: '下载任务'),
-                      Tab(text: '已下载'),
-                    ],
+                  Builder(
+                    builder: (context) {
+                      final controller = DefaultTabController.of(context);
+                      final colors = Theme.of(context).colorScheme;
+                      return AnimatedBuilder(
+                        animation: controller,
+                        builder: (context, _) {
+                          return Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                            child: Container(
+                              height: 40,
+                              padding: const EdgeInsets.all(3),
+                              decoration: BoxDecoration(
+                                color: colors.surfaceContainerHighest
+                                    .withValues(alpha: 0.55),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Row(
+                                children: [
+                                  for (final (idx, title)
+                                      in const ['下载任务', '已下载'].indexed)
+                                    Expanded(
+                                      child: GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () => controller.animateTo(idx),
+                                        child: AnimatedContainer(
+                                          duration: const Duration(
+                                            milliseconds: 200,
+                                          ),
+                                          curve: Curves.easeOutCubic,
+                                          alignment: Alignment.center,
+                                          decoration: BoxDecoration(
+                                            color: controller.index == idx
+                                                ? colors.surface
+                                                : Colors.transparent,
+                                            borderRadius: BorderRadius.circular(
+                                              999,
+                                            ),
+                                            boxShadow: controller.index == idx
+                                                ? [
+                                                    BoxShadow(
+                                                      color: Colors.black
+                                                          .withValues(
+                                                            alpha: 0.06,
+                                                          ),
+                                                      blurRadius: 6,
+                                                      offset: const Offset(
+                                                        0,
+                                                        1,
+                                                      ),
+                                                    ),
+                                                  ]
+                                                : const [],
+                                          ),
+                                          child: Text(
+                                            title,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .labelLarge
+                                                ?.copyWith(
+                                                  color: controller.index == idx
+                                                      ? colors.primary
+                                                      : colors.onSurfaceVariant,
+                                                  fontWeight:
+                                                      controller.index == idx
+                                                      ? FontWeight.w700
+                                                      : FontWeight.w500,
+                                                ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      );
+                    },
                   ),
                   Expanded(
                     child: TabBarView(

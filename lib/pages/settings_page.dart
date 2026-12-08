@@ -159,79 +159,46 @@ class _SettingsPageState extends State<SettingsPage> {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     return ListView(
       padding: EdgeInsets.fromLTRB(
-        wide ? 16 : 14,
-        wide ? 12 : 8,
-        wide ? 8 : 14,
-        wide ? 16 : 16 + bottomInset,
+        wide ? 20 : 16,
+        wide ? 14 : 10,
+        wide ? 8 : 16,
+        24 + bottomInset,
       ),
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(4, 4, 4, wide ? 12 : 14),
+          padding: EdgeInsets.fromLTRB(4, 2, 4, wide ? 14 : 14),
           child: Text(
             '设置',
             style: theme.textTheme.headlineLarge?.copyWith(
               fontSize: wide ? 28 : 30,
-              fontWeight: FontWeight.w600,
-              height: 1.3,
+              fontWeight: FontWeight.w700,
+              height: 1.25,
             ),
           ),
         ),
         LiquidGlassCard(
           borderRadius: BorderRadius.circular(24),
-          padding: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.all(8),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               for (var i = 0; i < _items.length; i++) ...[
                 if (i > 0)
-                  Divider(
-                    height: 1,
-                    indent: 58,
-                    endIndent: 16,
-                    color: colors.onSurface.withValues(alpha: dark ? 0.08 : 0.06),
-                  ),
-                ListTile(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  leading: Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10),
-                      color: (wide && _items[i].section == _section
-                              ? colors.primary
-                              : colors.onSurfaceVariant)
-                          .withValues(alpha: dark ? 0.16 : 0.09),
-                    ),
-                    child: Icon(
-                      _items[i].icon,
-                      size: 19,
-                      color: wide && _items[i].section == _section
-                          ? colors.primary
-                          : colors.onSurfaceVariant,
-                    ),
-                  ),
-                  title: Text(
-                    _items[i].title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: wide && _items[i].section == _section
-                          ? FontWeight.w600
-                          : FontWeight.w500,
-                    ),
-                  ),
+                  wide
+                      ? const SizedBox(height: 4)
+                      : Divider(
+                          height: 1,
+                          indent: 58,
+                          endIndent: 14,
+                          color: colors.onSurface.withValues(
+                            alpha: dark ? 0.08 : 0.06,
+                          ),
+                        ),
+                _SettingsNavTile(
+                  title: _items[i].title,
+                  icon: _items[i].icon,
                   selected: wide && _items[i].section == _section,
-                  selectedTileColor: colors.primary.withValues(
-                    alpha: dark ? 0.16 : 0.08,
-                  ),
-                  trailing: !wide
-                      ? Icon(
-                          Icons.chevron_right_rounded,
-                          color: colors.onSurfaceVariant.withValues(alpha: 0.7),
-                        )
-                      : null,
+                  showChevron: !wide,
                   onTap: () {
                     AppLog.instance.trace(
                       "lib/pages/settings_page.dart::_SettingsPageState._list.closure#1",
@@ -261,17 +228,17 @@ class _SettingsPageState extends State<SettingsPage> {
 
         final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
         if (constraints.maxWidth < 680 ||
-            constraints.maxWidth < 232 + 420 * textScale) {
+            constraints.maxWidth < 260 + 400 * textScale) {
           return _list(false);
         }
         return Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1120),
+            constraints: const BoxConstraints(maxWidth: 1160),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(width: 248, child: _list(true)),
-                const SizedBox(width: 8),
+                SizedBox(width: 272, child: _list(true)),
+                const SizedBox(width: 16),
                 Expanded(child: _detail(_section)),
               ],
             ),
@@ -450,78 +417,321 @@ class _AppearanceSettingsState extends State<_AppearanceSettings> {
         );
         final theme = Theme.of(context);
         final colors = theme.colorScheme;
+        final dark = theme.brightness == Brightness.dark;
         final currentTrack = runtime.player.current;
         final activePrimary = appearance.effectiveSeedColor;
         final activeSecondary = appearance.effectiveSecondaryColor;
+        final wide = MediaQuery.sizeOf(context).width >= 680;
 
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
             child: ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-            AdaptiveText('外观', style: theme.textTheme.titleLarge),
-            const SizedBox(height: 8),
-            if (appearance.error != null)
-              Text(
-                appearance.error!,
-                style: TextStyle(color: colors.error),
+              padding: EdgeInsets.fromLTRB(
+                wide ? 20 : 16,
+                wide ? 14 : 10,
+                wide ? 20 : 16,
+                28 + MediaQuery.paddingOf(context).bottom,
               ),
-            const SizedBox(height: 16),
-            LiquidGlassCard(
-              borderRadius: BorderRadius.circular(24),
-              padding: const EdgeInsets.all(16),
-              tintColor: activePrimary,
-              child: Row(
-                children: [
-                  Container(
-                    width: 52,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [activePrimary, activeSecondary],
+              children: [
+                if (wide)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4, bottom: 16),
+                    child: Text(
+                      '外观',
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: activePrimary.withValues(alpha: 0.35),
-                          blurRadius: 16,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
-                    ),
-                    child: const Icon(
-                      Icons.auto_awesome_rounded,
-                      color: Colors.white,
-                      size: 24,
                     ),
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
+                if (appearance.error != null) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4, bottom: 12),
+                    child: Text(
+                      appearance.error!,
+                      style: TextStyle(color: colors.error),
+                    ),
+                  ),
+                ],
+                LiquidGlassCard(
+                  borderRadius: BorderRadius.circular(24),
+                  padding: const EdgeInsets.all(16),
+                  tintColor: activePrimary,
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 52,
+                        height: 52,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [activePrimary, activeSecondary],
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: activePrimary.withValues(alpha: 0.35),
+                              blurRadius: 16,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: const Icon(
+                          Icons.auto_awesome_rounded,
+                          color: Colors.white,
+                          size: 24,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              appearance.dynamicArtworkTheme &&
+                                      currentTrack != null
+                                  ? '正在融合当前专辑氛围'
+                                  : 'XMAir 默认静默主题',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              appearance.dynamicArtworkTheme &&
+                                      currentTrack != null
+                                  ? (currentTrack.album.isNotEmpty
+                                      ? currentTrack.album
+                                      : currentTrack.title)
+                                  : '随日夜模式呈现克制玻璃质感',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+                _SettingsSectionGroup(
+                  title: '显示与色彩',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '显示模式',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Container(
+                              height: 40,
+                              padding: const EdgeInsets.all(3),
+                              decoration: BoxDecoration(
+                                color: colors.surfaceContainerHighest.withValues(
+                                  alpha: dark ? 0.52 : 0.65,
+                                ),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Row(
+                                children: [
+                                  for (final option in const [
+                                    (label: '跟随系统', mode: ThemeMode.system),
+                                    (label: '浅色', mode: ThemeMode.light),
+                                    (label: '深色', mode: ThemeMode.dark),
+                                  ])
+                                    Expanded(
+                                      child: GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () {
+                                          AppLog.instance.trace(
+                                            "lib/pages/settings_page.dart::_AppearanceSettingsState.build.closure#1.closure#1",
+                                          );
+                                          appearance.themeMode = option.mode;
+                                        },
+                                        child: AnimatedContainer(
+                                          duration: const Duration(
+                                            milliseconds: 180,
+                                          ),
+                                          curve: Curves.easeOutCubic,
+                                          alignment: Alignment.center,
+                                          decoration: BoxDecoration(
+                                            color:
+                                                appearance.themeMode ==
+                                                    option.mode
+                                                ? colors.surface
+                                                : Colors.transparent,
+                                            borderRadius: BorderRadius.circular(
+                                              999,
+                                            ),
+                                            boxShadow:
+                                                appearance.themeMode ==
+                                                    option.mode
+                                                ? [
+                                                    BoxShadow(
+                                                      color: Colors.black
+                                                          .withValues(
+                                                            alpha: dark
+                                                                ? 0.22
+                                                                : 0.06,
+                                                          ),
+                                                      blurRadius: 6,
+                                                      offset: const Offset(
+                                                        0,
+                                                        1,
+                                                      ),
+                                                    ),
+                                                  ]
+                                                : const [],
+                                          ),
+                                          child: Text(
+                                            option.label,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.textTheme.labelLarge
+                                                ?.copyWith(
+                                                  fontSize: 13.5,
+                                                  color:
+                                                      appearance.themeMode ==
+                                                          option.mode
+                                                      ? colors.primary
+                                                      : colors.onSurfaceVariant,
+                                                  fontWeight:
+                                                      appearance.themeMode ==
+                                                          option.mode
+                                                      ? FontWeight.w700
+                                                      : FontWeight.w500,
+                                                ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const _SettingsRowDivider(),
+                      _SettingsSwitchRow(
+                        title: 'OLED 纯黑',
+                        subtitle: '仅深色模式生效，主背景使用纯黑色',
+                        value: appearance.oledBlack,
+                        onChanged: (value) {
+                          AppLog.instance.trace(
+                            "lib/pages/settings_page.dart::_AppearanceSettingsState.build.closure#1.closure#2",
+                          );
+                          appearance.oledBlack = value;
+                        },
+                      ),
+                      const _SettingsRowDivider(),
+                      _SettingsSwitchRow(
+                        key: const ValueKey('dynamicArtworkThemeSwitch'),
+                        title: '跟随当前播放取色',
+                        subtitle: '整体融合当前播放封面色彩并自动适配日夜模式',
+                        value: appearance.dynamicArtworkTheme,
+                        onChanged: (value) {
+                          appearance.dynamicArtworkTheme = value;
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+                _SettingsSectionGroup(
+                  title: '字体大小',
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          appearance.dynamicArtworkTheme &&
-                                  currentTrack != null
-                              ? '正在融合当前专辑氛围'
-                              : 'XMAir 默认静默主题',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
+                        Row(
+                          children: [
+                            Text(
+                              '字号缩放',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const Spacer(),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colors.primary.withValues(
+                                  alpha: dark ? 0.22 : 0.10,
+                                ),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                '${(appearance.textScale * 100).round()}%',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: colors.primary,
+                                  fontWeight: FontWeight.w700,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        SliderTheme(
+                          data: SliderTheme.of(context).copyWith(
+                            overlayShape: SliderComponentShape.noOverlay,
+                          ),
+                          child: Slider(
+                            label: '${(appearance.textScale * 100).round()}%',
+                            semanticFormatterCallback: (value) {
+                              AppLog.instance.trace(
+                                "lib/pages/settings_page.dart::_AppearanceSettingsState.build.closure#1.closure#8",
+                              );
+                              return '字号 ${(value * 100).round()}%';
+                            },
+                            min: 0.8,
+                            max: 1.5,
+                            divisions: 14,
+                            value: appearance.textScale,
+                            onChanged: (value) {
+                              AppLog.instance.trace(
+                                "lib/pages/settings_page.dart::_AppearanceSettingsState.build.closure#1.closure#9",
+                              );
+                              appearance.textScale = value;
+                            },
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 10),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.surfaceContainerHighest.withValues(
+                              alpha: dark ? 0.35 : 0.42,
+                            ),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: const Text('文字预览 0123456789'),
+                        ),
+                        const SizedBox(height: 8),
                         Text(
-                          appearance.dynamicArtworkTheme &&
-                                  currentTrack != null
-                              ? (currentTrack.album.isNotEmpty
-                                  ? currentTrack.album
-                                  : currentTrack.title)
-                              : '随日夜模式呈现克制玻璃质感',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          '在系统字号基础上调整，仍保留系统无障碍文字缩放。',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: colors.onSurfaceVariant,
                           ),
@@ -529,116 +739,19 @@ class _AppearanceSettingsState extends State<_AppearanceSettings> {
                       ],
                     ),
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            _SettingsCard(
-              title: '显示模式',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final option in const [
-                        (label: '跟随系统', mode: ThemeMode.system),
-                        (label: '浅色', mode: ThemeMode.light),
-                        (label: '深色', mode: ThemeMode.dark),
-                      ])
-                        ChoiceChip(
-                          showCheckmark: false,
-                          label: Text(
-                            option.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          selected: appearance.themeMode == option.mode,
-                          onSelected: (_) {
-                            AppLog.instance.trace(
-                              "lib/pages/settings_page.dart::_AppearanceSettingsState.build.closure#1.closure#1",
-                            );
-                            appearance.themeMode = option.mode;
-                          },
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('OLED 纯黑'),
-                    subtitle: const Text('仅深色模式生效，主背景使用纯黑色'),
-                    value: appearance.oledBlack,
-                    onChanged: (value) {
-                      AppLog.instance.trace(
-                        "lib/pages/settings_page.dart::_AppearanceSettingsState.build.closure#1.closure#2",
-                      );
-                      appearance.oledBlack = value;
-                    },
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            _SettingsCard(
-              title: '专辑氛围取色',
-              child: SwitchListTile.adaptive(
-                key: const ValueKey('dynamicArtworkThemeSwitch'),
-                contentPadding: EdgeInsets.zero,
-                title: const Text('跟随当前播放取色'),
-                subtitle: const Text('整体融合当前播放封面色彩并自动适配日夜模式'),
-                value: appearance.dynamicArtworkTheme,
-                onChanged: (value) {
-                  appearance.dynamicArtworkTheme = value;
-                },
-              ),
-            ),
-            const SizedBox(height: 16),
-            _SettingsCard(
-              title: '字号 ${(appearance.textScale * 100).round()}%',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Slider(
-                    label: '${(appearance.textScale * 100).round()}%',
-                    semanticFormatterCallback: (value) {
-                      AppLog.instance.trace(
-                        "lib/pages/settings_page.dart::_AppearanceSettingsState.build.closure#1.closure#8",
-                      );
-                      return '字号 ${(value * 100).round()}%';
-                    },
-                    min: 0.8,
-                    max: 1.5,
-                    divisions: 14,
-                    value: appearance.textScale,
-                    onChanged: (value) {
-                      AppLog.instance.trace(
-                        "lib/pages/settings_page.dart::_AppearanceSettingsState.build.closure#1.closure#9",
-                      );
-                      appearance.textScale = value;
-                    },
-                  ),
-                  const Text('文字预览 0123456789'),
-                  const SizedBox(height: 8),
-                  Text(
-                    '在系统字号基础上调整，仍保留系统无障碍文字缩放。',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
+                ),
+                if (Platform.isWindows) ...[
+                  const SizedBox(height: 18),
+                  _SettingsSectionGroup(
+                    title: '窗口行为',
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: WindowClosePreference(runtime: runtime),
                     ),
                   ),
                 ],
-              ),
+              ],
             ),
-            if (Platform.isWindows) ...[
-              const SizedBox(height: 16),
-              _SettingsCard(
-                title: '窗口',
-                child: WindowClosePreference(runtime: runtime),
-              ),
-            ],
-          ],
-        ),
           ),
         );
       },
@@ -646,31 +759,254 @@ class _AppearanceSettingsState extends State<_AppearanceSettings> {
   }
 }
 
-class _SettingsCard extends StatelessWidget {
-  const _SettingsCard({required this.title, required this.child});
+class _SettingsNavTile extends StatelessWidget {
+  const _SettingsNavTile({
+    required this.title,
+    required this.icon,
+    required this.selected,
+    required this.showChevron,
+    required this.onTap,
+  });
+
+  final String title;
+  final IconData icon;
+  final bool selected;
+  final bool showChevron;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: selected
+                ? colors.primary.withValues(alpha: dark ? 0.20 : 0.11)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  color: selected
+                      ? colors.primary
+                      : colors.onSurfaceVariant.withValues(
+                          alpha: dark ? 0.16 : 0.09,
+                        ),
+                ),
+                child: Icon(
+                  icon,
+                  size: 18,
+                  color: selected ? colors.onPrimary : colors.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontSize: 15.5,
+                    color: selected ? colors.primary : colors.onSurface,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ),
+              if (showChevron)
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: colors.onSurfaceVariant.withValues(alpha: 0.65),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsSectionGroup extends StatelessWidget {
+  const _SettingsSectionGroup({required this.title, required this.child});
 
   final String title;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    AppLog.instance.trace("lib/pages/settings_page.dart::_SettingsCard.build");
-
-    return LiquidGlassCard(
-      borderRadius: BorderRadius.circular(22),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AdaptiveText(
+    AppLog.instance.trace(
+      "lib/pages/settings_page.dart::_SettingsSectionGroup.build",
+    );
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 6, bottom: 8),
+          child: AdaptiveText(
             title,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w600,
             ),
           ),
-          const SizedBox(height: 12),
-          child,
-        ],
+        ),
+        LiquidGlassCard(
+          borderRadius: BorderRadius.circular(22),
+          padding: EdgeInsets.zero,
+          child: child,
+        ),
+      ],
+    );
+  }
+}
+
+class _SettingsRowDivider extends StatelessWidget {
+  const _SettingsRowDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    return Divider(
+      height: 1,
+      indent: 16,
+      endIndent: 16,
+      color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.28),
+    );
+  }
+}
+
+class _SettingsSwitchRow extends StatelessWidget {
+  const _SettingsSwitchRow({
+    required this.title,
+    required this.value,
+    required this.onChanged,
+    this.subtitle,
+    super.key,
+  });
+
+  final String title;
+  final String? subtitle;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: onChanged == null ? null : () => onChanged!(!value),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 16),
+              Switch.adaptive(value: value, onChanged: onChanged),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsActionRow extends StatelessWidget {
+  const _SettingsActionRow({
+    required this.title,
+    this.icon,
+    this.subtitle,
+    this.trailing,
+    this.onTap,
+  });
+
+  final IconData? icon;
+  final String title;
+  final Widget? subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          child: Row(
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 20, color: colors.onSurfaceVariant),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 3),
+                      DefaultTextStyle.merge(
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                        child: subtitle!,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (trailing != null) ...[
+                const SizedBox(width: 12),
+                trailing!,
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -725,237 +1061,297 @@ class _AboutSettings extends StatelessWidget {
         AppLog.instance.trace(
           "lib/pages/settings_page.dart::_AboutSettings.build.closure#1",
         );
+        final theme = Theme.of(context);
+        final colors = theme.colorScheme;
+        final wide = MediaQuery.sizeOf(context).width >= 680;
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
             child: ListView(
-              padding: const EdgeInsets.all(20),
+              padding: EdgeInsets.fromLTRB(
+                wide ? 20 : 16,
+                wide ? 14 : 10,
+                wide ? 20 : 16,
+                28 + MediaQuery.paddingOf(context).bottom,
+              ),
               children: [
-            Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: Image.asset(
-                    'assets/branding/xmair_icon.png',
-                    width: 56,
-                    height: 56,
-                    fit: BoxFit.cover,
+                LiquidGlassCard(
+                  borderRadius: BorderRadius.circular(24),
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: Image.asset(
+                          'assets/branding/xmair_icon.png',
+                          width: 56,
+                          height: 56,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AdaptiveText(
+                              'XMAir',
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              updates.versionLabel,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: AdaptiveText(
-                    'XMAir',
-                    style: Theme.of(context).textTheme.titleLarge,
+                const SizedBox(height: 18),
+                _SettingsSectionGroup(
+                  title: '应用更新',
+                  child: Column(
+                    children: [
+                      _SettingsSwitchRow(
+                        title: '启动时自动检查更新',
+                        subtitle: '不会自动下载或安装',
+                        value: updates.autoCheck,
+                        onChanged: updates.setAutoCheck,
+                      ),
+                      const _SettingsRowDivider(),
+                      _SettingsActionRow(
+                        icon: Icons.cloud_download_outlined,
+                        title: '更新源',
+                        subtitle: const Text('GitHub · JaffryGao/XMAir'),
+                        trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                        onTap: () async {
+                          try {
+                            await updates.openReleasePage();
+                          } catch (_) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('无法打开 GitHub 发布页')),
+                              );
+                            }
+                          }
+                        },
+                      ),
+                      const _SettingsRowDivider(),
+                      _SettingsActionRow(
+                        icon: Icons.system_update_outlined,
+                        title: updates.checking ? '正在检查更新…' : '检查更新',
+                        subtitle: Text(updates.message ?? '手动检查不受忽略版本限制'),
+                        trailing: updates.checking
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.chevron_right_rounded, size: 20),
+                        onTap: updates.checking
+                            ? null
+                            : () {
+                                AppLog.instance.trace(
+                                  "lib/pages/settings_page.dart::_AboutSettings.build.closure#1.closure#2",
+                                );
+                                updates.check(context, manual: true);
+                              },
+                      ),
+                      if (updates.ignoredVersion != null) ...[
+                        const _SettingsRowDivider(),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: AdaptiveText(
+                                  '已忽略 ${updates.ignoredVersion}',
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: updates.clearIgnoredVersion,
+                                child: const Text('恢复提醒'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      if (updates.error != null) ...[
+                        const _SettingsRowDivider(),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          child: Text(
+                            updates.error!,
+                            style: TextStyle(color: colors.error),
+                          ),
+                        ),
+                      ],
+                      const _SettingsRowDivider(),
+                      _SettingsActionRow(
+                        icon: Icons.open_in_browser_rounded,
+                        title: '官方发布页',
+                        subtitle: const SelectableText(
+                          'https://github.com/JaffryGao/XMAir/releases/latest',
+                        ),
+                        trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                        onTap: () {
+                          AppLog.instance.trace(
+                            "lib/pages/settings_page.dart::_AboutSettings.build.closure#1.closure#3",
+                          );
+                          _openContact(
+                            context,
+                            'https://github.com/JaffryGao/XMAir/releases/latest',
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+                _SettingsSectionGroup(
+                  title: '开源声明与许可',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              '本应用基于 XMPlus 进行深度魔改，界面与 Windows 窗口部分改编自 PiliPlus（GNU GPL v3）。',
+                            ),
+                            const SizedBox(height: 6),
+                            const SelectableText(
+                              'https://github.com/bggRGjQaUbCoE/PiliPlus',
+                            ),
+                            const SizedBox(height: 12),
+                            const Text(
+                              '液态玻璃抓帧渲染与动效适配自 FlClash / prism_ui（GNU GPL v3）。',
+                            ),
+                            const SizedBox(height: 6),
+                            const SelectableText(
+                              'https://github.com/chen08209/FlClash',
+                            ),
+                            const SizedBox(height: 12),
+                            const Text(
+                              '底层 ximalaya 协议组件来自 XIAOYA Nano（AGPL-3.0-or-later）。',
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              '应用与第三方许可证见“查看许可”，对应源码和构建来源见项目仓库；桌面包另附 LICENSE、NOTICE 和 licenses。',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const _SettingsRowDivider(),
+                      _SettingsActionRow(
+                        icon: Icons.description_outlined,
+                        title: '查看许可',
+                        trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                        onTap: () {
+                          AppLog.instance.trace(
+                            "lib/pages/settings_page.dart::_AboutSettings.build.closure#1.closure#6",
+                          );
+                          showLicensePage(
+                            context: context,
+                            applicationName: 'XMAir',
+                            applicationIcon: Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: Image.asset(
+                                  'assets/branding/xmair_icon.png',
+                                  width: 48,
+                                  height: 48,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                            ),
+                            applicationVersion: updates.packageInfo?.version,
+                          );
+                        },
+                      ),
+                      const _SettingsRowDivider(),
+                      _SettingsActionRow(
+                        icon: Icons.folder_open_outlined,
+                        title: '许可与来源',
+                        trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                        onTap: () {
+                          AppLog.instance.trace(
+                            "lib/pages/settings_page.dart::_AboutSettings.build.closure#1.closure#7",
+                          );
+                          AppLog.instance.runWithErrorScope(() async {
+                            AppLog.instance.trace(
+                              "lib/pages/settings_page.dart::_AboutSettings.build.closure#1.closure#7.closure#1",
+                            );
+
+                            try {
+                              if (Platform.isAndroid) {
+                                final version = updates.packageInfo?.version;
+                                final ref = version == null
+                                    ? 'main'
+                                    : 'v$version';
+                                if (!await launchUrl(
+                                  Uri.https(
+                                    'github.com',
+                                    '/JaffryGao/XMAir/tree/$ref/licenses/android',
+                                  ),
+                                  mode: LaunchMode.externalApplication,
+                                )) {
+                                  throw const FormatException('无法打开来源页面');
+                                }
+                                return;
+                              }
+                              final root = p.dirname(Platform.resolvedExecutable);
+                              final opener = Platform.isWindows
+                                  ? 'explorer.exe'
+                                  : Platform.isMacOS
+                                  ? 'open'
+                                  : 'xdg-open';
+                              await Process.start(opener, [root], runInShell: false);
+                            } catch (error, stack) {
+                              if (!AppLog.instance.errorWasRecorded(error)) {
+                                AppLog.instance.write(
+                                  AppLogLevel.warning,
+                                  'settings',
+                                  'Opening licenses failed',
+                                  error: error,
+                                  stackTrace: stack,
+                                  promptUser: false,
+                                );
+                              }
+                              if (context.mounted)
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      '无法打开许可与来源，请查看项目仓库中的 licenses 目录',
+                                    ),
+                                  ),
+                                );
+                            }
+                          });
+                        },
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            AdaptiveText(updates.versionLabel),
-            const SizedBox(height: 16),
-            _SettingsCard(
-              title: '应用更新',
-              child: Column(
-                children: [
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('启动时自动检查更新'),
-                    subtitle: const Text('不会自动下载或安装'),
-                    value: updates.autoCheck,
-                    onChanged: updates.setAutoCheck,
-                  ),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.cloud_download_outlined),
-                    title: const Text('更新源'),
-                    subtitle: const Text('GitHub · JaffryGao/XMAir'),
-                    trailing: const Icon(Icons.open_in_new_rounded),
-                    onTap: () async {
-                      try {
-                        await updates.openReleasePage();
-                      } catch (_) {
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('无法打开 GitHub 发布页')),
-                          );
-                        }
-                      }
-                    },
-                  ),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.system_update_outlined),
-                    title: Text(updates.checking ? '正在检查更新…' : '检查更新'),
-                    subtitle: Text(updates.message ?? '手动检查不受忽略版本限制'),
-                    trailing: updates.checking
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.chevron_right),
-                    onTap: updates.checking
-                        ? null
-                        : () {
-                            AppLog.instance.trace(
-                              "lib/pages/settings_page.dart::_AboutSettings.build.closure#1.closure#2",
-                            );
-                            updates.check(context, manual: true);
-                          },
-                  ),
-                  if (updates.ignoredVersion != null)
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        AdaptiveText('已忽略 ${updates.ignoredVersion}'),
-                        Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: TextButton(
-                            onPressed: updates.clearIgnoredVersion,
-                            child: const Text('恢复提醒'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  if (updates.error != null)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Text(
-                        updates.error!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                    ),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('官方发布页'),
-                    subtitle: const SelectableText(
-                      'https://github.com/JaffryGao/XMAir/releases/latest',
-                    ),
-                    trailing: IconButton(
-                      tooltip: '打开官方发布页',
-                      icon: const Icon(Icons.open_in_new),
-                      onPressed: () {
-                        AppLog.instance.trace(
-                          "lib/pages/settings_page.dart::_AboutSettings.build.closure#1.closure#3",
-                        );
-                        _openContact(
-                          context,
-                          'https://github.com/JaffryGao/XMAir/releases/latest',
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            const _SettingsCard(
-              title: '开源声明',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('本应用基于 XMPlus 进行深度魔改，界面与 Windows 窗口部分改编自 PiliPlus（GNU GPL v3）。'),
-                  SizedBox(height: 6),
-                  SelectableText('https://github.com/bggRGjQaUbCoE/PiliPlus'),
-                  SizedBox(height: 12),
-                  Text('液态玻璃抓帧渲染与动效适配自 FlClash / prism_ui（GNU GPL v3）。'),
-                  SizedBox(height: 6),
-                  SelectableText('https://github.com/chen08209/FlClash'),
-                  SizedBox(height: 12),
-                  Text('底层 ximalaya 协议组件来自 XIAOYA Nano（AGPL-3.0-or-later）。'),
-                  SizedBox(height: 8),
-                  Text(
-                    '应用与第三方许可证见“查看许可”，对应源码和构建来源见项目仓库；桌面包另附 LICENSE、NOTICE 和 licenses。',
-                  ),
-                ],
-              ),
-            ),
-            TextButton.icon(
-              icon: const Icon(Icons.description_outlined),
-              label: const Text('查看许可'),
-              onPressed: () {
-                AppLog.instance.trace(
-                  "lib/pages/settings_page.dart::_AboutSettings.build.closure#1.closure#6",
-                );
-                showLicensePage(
-                  context: context,
-                  applicationName: 'XMAir',
-                  applicationIcon: Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: Image.asset(
-                        'assets/branding/xmair_icon.png',
-                        width: 48,
-                        height: 48,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  ),
-                  applicationVersion: updates.packageInfo?.version,
-                );
-              },
-            ),
-            TextButton.icon(
-              icon: const Icon(Icons.folder_open),
-              label: const Text('许可与来源'),
-              onPressed: () {
-                AppLog.instance.trace(
-                  "lib/pages/settings_page.dart::_AboutSettings.build.closure#1.closure#7",
-                );
-                AppLog.instance.runWithErrorScope(() async {
-                  AppLog.instance.trace(
-                    "lib/pages/settings_page.dart::_AboutSettings.build.closure#1.closure#7.closure#1",
-                  );
-
-                  try {
-                    if (Platform.isAndroid) {
-                      final version = updates.packageInfo?.version;
-                      final ref = version == null ? 'main' : 'v$version';
-                      if (!await launchUrl(
-                        Uri.https(
-                          'github.com',
-                          '/JaffryGao/XMAir/tree/$ref/licenses/android',
-                        ),
-                        mode: LaunchMode.externalApplication,
-                      )) {
-                        throw const FormatException('无法打开来源页面');
-                      }
-                      return;
-                    }
-                    final root = p.dirname(Platform.resolvedExecutable);
-                    final opener = Platform.isWindows
-                        ? 'explorer.exe'
-                        : Platform.isMacOS
-                        ? 'open'
-                        : 'xdg-open';
-                    await Process.start(opener, [root], runInShell: false);
-                  } catch (error, stack) {
-                    if (!AppLog.instance.errorWasRecorded(error)) {
-                      AppLog.instance.write(
-                        AppLogLevel.warning,
-                        'settings',
-                        'Opening licenses failed',
-                        error: error,
-                        stackTrace: stack,
-                        promptUser: false,
-                      );
-                    }
-                    if (context.mounted)
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('无法打开许可与来源，请查看项目仓库中的 licenses 目录'),
-                        ),
-                      );
-                  }
-                });
-              },
-            ),
-          ],
-        ),
           ),
         );
       },

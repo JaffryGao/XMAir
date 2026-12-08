@@ -141,7 +141,9 @@ class _ContentCrossFadeState extends State<ContentCrossFade>
                       opacity: layer.opacity,
                       child: RepaintBoundary(
                         child: ColoredBox(
-                          color: Theme.of(context).colorScheme.surface,
+                          color: _layers.length > 1
+                              ? Theme.of(context).colorScheme.surface
+                              : Colors.transparent,
                           child: layer.child,
                         ),
                       ),

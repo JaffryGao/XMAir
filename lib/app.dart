@@ -783,7 +783,9 @@ class _MyAppState extends State<MyApp> with WindowListener {
               ambient: _appearance.effectiveAmbientColor,
               child: LiquidGlassScope(
                 enabled: true,
-                quality: LiquidGlassQuality.ultra,
+                quality: Platform.isAndroid || Platform.isIOS
+                    ? LiquidGlassQuality.standard
+                    : LiquidGlassQuality.ultra,
                 child: LiquidGlassHost(
                   enabled: true,
                   child: MediaQuery(

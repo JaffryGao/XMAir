@@ -157,18 +157,34 @@ class _AppTabStripState extends State<AppTabStrip> {
     AppLog.instance.trace(
       'lib/common/widgets/app_tab_button.dart::_AppTabStripState.build',
     );
-    return ScrollConfiguration(
-      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-      child: SingleChildScrollView(
-        controller: _scroll,
-        primary: false,
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ...widget.children,
-            if (widget.trailing != null) widget.trailing!,
-          ],
+    return ShaderMask(
+      shaderCallback: (rect) => const LinearGradient(
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+        colors: [Colors.white, Colors.white, Colors.transparent],
+        stops: [0.0, 0.92, 1.0],
+      ).createShader(rect),
+      blendMode: BlendMode.dstIn,
+      child: ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+        child: SingleChildScrollView(
+          controller: _scroll,
+          primary: false,
+          padding: const EdgeInsets.only(right: 20),
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < widget.children.length; i++) ...[
+                if (i > 0) const SizedBox(width: 6),
+                widget.children[i],
+              ],
+              if (widget.trailing != null) ...[
+                const SizedBox(width: 6),
+                widget.trailing!,
+              ],
+            ],
+          ),
         ),
       ),
     );

@@ -198,11 +198,10 @@ class _ShellPageState extends State<ShellPage> {
 
         final availableWidth =
             constraints.maxWidth - MediaQuery.paddingOf(context).horizontal;
-        final isLandscape = constraints.maxWidth > constraints.maxHeight;
-        final android = Theme.of(context).platform == TargetPlatform.android;
-        final useRail = android
-            ? (isLandscape && availableWidth >= 720)
-            : availableWidth >= 840;
+        final platform = Theme.of(context).platform;
+        final mobile =
+            platform == TargetPlatform.android || platform == TargetPlatform.iOS;
+        final useRail = !mobile && availableWidth >= 840;
         final expandedRail = availableWidth >= 1440;
         final compact = availableWidth < (usesWindowHeader ? 600 : 320);
         final theme = Theme.of(context);
@@ -472,7 +471,7 @@ class _ShellPageState extends State<ShellPage> {
                         ),
                       Expanded(
                         key: const ValueKey('shellContent'),
-                        child: mainContent,
+                        child: RepaintBoundary(child: mainContent),
                       ),
                     ],
                   ),
@@ -480,13 +479,15 @@ class _ShellPageState extends State<ShellPage> {
                 if (showFloatingBottomNav)
                   Align(
                     alignment: Alignment.bottomCenter,
-                    child: _XMAirBottomNavigation(
-                      destinations: _destinations,
-                      selectedIndex: _selectedIndex,
-                      onSelected: _select,
-                      runtime: widget.runtime,
-                      miniPlayerKey: widget.miniPlayerKey,
-                      onExpandPlayer: widget.onExpandPlayer,
+                    child: RepaintBoundary(
+                      child: _XMAirBottomNavigation(
+                        destinations: _destinations,
+                        selectedIndex: _selectedIndex,
+                        onSelected: _select,
+                        runtime: widget.runtime,
+                        miniPlayerKey: widget.miniPlayerKey,
+                        onExpandPlayer: widget.onExpandPlayer,
+                      ),
                     ),
                   ),
               ],
@@ -676,7 +677,7 @@ class _XMAirBottomNavigationState extends State<_XMAirBottomNavigation> {
       minimum: const EdgeInsets.fromLTRB(14, 0, 14, 12),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final maxWidth = math.min(constraints.maxWidth, 640.0);
+          final maxWidth = math.min(constraints.maxWidth, 400.0);
           return Center(
             heightFactor: 1,
             child: SizedBox(
@@ -780,35 +781,40 @@ class _XMAirBottomNavigationState extends State<_XMAirBottomNavigation> {
                             horizontal: hPad,
                             vertical: vPad,
                           ),
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              // 唯一悬浮液态玻璃透镜（按下/切换/拖动时浮起为 FlClash 水珠强折射透镜）
-                              AnimatedPositioned(
-                                duration: duration,
-                                curve: Curves.easeOutBack,
-                                left: indicatorLeft + 2,
-                                top: 1,
-                                bottom: 1,
-                                width: math.max(0.0, itemWidth - 4),
-                                child: IgnorePointer(
-                                  child: AnimatedScale(
-                                    scale: (dragging || _pressing || _traveling)
-                                        ? 1.14
-                                        : 1.0,
-                                    duration: const Duration(
-                                      milliseconds: 160,
-                                    ),
-                                    curve: Curves.easeOutCubic,
-                                    child: LiquidGlassDroplet(
-                                      tintColor: colors.primary,
-                                      borderRadius: 27,
-                                      lifted:
-                                          dragging || _pressing || _traveling,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(27),
+                            child: Stack(
+                              clipBehavior: Clip.hardEdge,
+                              children: [
+                                // 唯一悬浮液态玻璃透镜（按下/切换/拖动时浮起为 FlClash 水珠强折射透镜）
+                                AnimatedPositioned(
+                                  duration: duration,
+                                  curve: Curves.easeOutCubic,
+                                  left: indicatorLeft + 2,
+                                  top: 1,
+                                  bottom: 1,
+                                  width: math.max(0.0, itemWidth - 4),
+                                  child: IgnorePointer(
+                                    child: AnimatedScale(
+                                      scale:
+                                          (dragging || _pressing || _traveling)
+                                          ? 1.04
+                                          : 1.0,
+                                      duration: const Duration(
+                                        milliseconds: 160,
+                                      ),
+                                      curve: Curves.easeOutCubic,
+                                      child: LiquidGlassDroplet(
+                                        tintColor: colors.primary,
+                                        borderRadius: 27,
+                                        lifted:
+                                            dragging ||
+                                            _pressing ||
+                                            _traveling,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
                               // 唯一一份清晰锐利的导航图标层
                               _buildNavRow(
                                 hasTrack: hasTrack,
@@ -831,7 +837,8 @@ class _XMAirBottomNavigationState extends State<_XMAirBottomNavigation> {
                                     ),
                                   ),
                                 ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),

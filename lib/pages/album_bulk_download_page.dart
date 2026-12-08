@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../api/xmly_client.dart';
 import '../common/widgets/app_header.dart';
 import '../common/widgets/app_scrollbar.dart';
+import '../common/widgets/liquid_glass_surface.dart';
 import '../common/widgets/xmair_dialog.dart';
 import '../models/xmly_models.dart';
 import '../services/account_service.dart';
@@ -41,7 +42,6 @@ class AlbumBulkDownloadPage extends StatefulWidget {
 class _AlbumBulkDownloadPageState extends State<AlbumBulkDownloadPage> {
   static const _pageSize = 200;
   static const _groupSize = _pageSize;
-  static const _red = Color(0xfff14f50);
   final _scroll = ScrollController(keepScrollOffset: false);
   static const _centerKey = ValueKey('bulk-download-center');
   final _pages = <int, AlbumPage>{};
@@ -1087,21 +1087,22 @@ class _AlbumBulkDownloadPageState extends State<AlbumBulkDownloadPage> {
     AppLog.instance.trace(
       "lib/pages/album_bulk_download_page.dart::_AlbumBulkDownloadPageState._selection",
     );
+    final primary = Theme.of(context).colorScheme.primary;
     return Semantics(
       label: label,
       checked: selected,
       child: IconButton(
         tooltip: label,
         onPressed: onPressed,
-        color: _red,
+        color: primary,
         icon: Icon(
           selected
-              ? Icons.check_circle
+              ? Icons.check_circle_rounded
               : partial
-              ? Icons.remove_circle
-              : Icons.radio_button_unchecked,
+              ? Icons.remove_circle_rounded
+              : Icons.radio_button_unchecked_rounded,
           color: selected || partial
-              ? _red
+              ? primary
               : Theme.of(context).colorScheme.outline.withValues(alpha: .55),
           size: 22,
         ),
@@ -1145,7 +1146,8 @@ class _AlbumBulkDownloadPageState extends State<AlbumBulkDownloadPage> {
                 child: Text(
                   '${_position(track)}',
                   style: TextStyle(
-                    color: Theme.of(context).colorScheme.outline,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ),
@@ -1382,16 +1384,19 @@ class _AlbumBulkDownloadPageState extends State<AlbumBulkDownloadPage> {
                       },
                 style: TextButton.styleFrom(
                   foregroundColor: active
-                      ? _red
+                      ? Theme.of(context).colorScheme.primary
                       : Theme.of(context).colorScheme.onSurface,
                   backgroundColor: active
-                      ? _red.withValues(alpha: .09)
+                      ? Theme.of(
+                          context,
+                        ).colorScheme.primaryContainer.withValues(alpha: 0.75)
                       : Theme.of(context).colorScheme.surfaceContainerLow,
                   shape: const StadiumBorder(),
                   padding: const EdgeInsets.symmetric(horizontal: 2),
-                  textStyle: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.normal,
+                  textStyle: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
                 child: Text(
@@ -1409,10 +1414,15 @@ class _AlbumBulkDownloadPageState extends State<AlbumBulkDownloadPage> {
     AppLog.instance.trace(
       "lib/pages/album_bulk_download_page.dart::_AlbumBulkDownloadPageState._rangePicker",
     );
+    final colors = Theme.of(context).colorScheme;
     return Align(
       alignment: Alignment.topCenter,
       child: Material(
-        color: Theme.of(context).colorScheme.surface,
+        color: colors.surface,
+        elevation: 8,
+        shadowColor: Colors.black.withValues(alpha: 0.16),
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
+        clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: availableHeight * .68),
           child: _rangeGrid(),
@@ -1425,84 +1435,127 @@ class _AlbumBulkDownloadPageState extends State<AlbumBulkDownloadPage> {
     AppLog.instance.trace(
       "lib/pages/album_bulk_download_page.dart::_AlbumBulkDownloadPageState._footer",
     );
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
     return SafeArea(
       top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (wide)
-              OutlinedButton(
-                onPressed: _blocked || _total == 0
-                    ? null
-                    : () {
-                        AppLog.instance.trace(
-                          "lib/pages/album_bulk_download_page.dart::_AlbumBulkDownloadPageState._footer.closure#1",
-                        );
-                        _download(wholeAlbum: true);
-                      },
-                child: const Text('下载整个专辑', textAlign: TextAlign.center),
-              )
-            else
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
+      minimum: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+      child: wide
+          ? Padding(
+              padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  TextButton(
-                    onPressed: _openDownloads,
-                    style: TextButton.styleFrom(
-                      foregroundColor: Theme.of(context).colorScheme.onSurface,
-                    ),
-                    child: const Text('我的下载'),
-                  ),
-                  TextButton(
+                  OutlinedButton(
                     onPressed: _blocked || _total == 0
                         ? null
                         : () {
                             AppLog.instance.trace(
-                              "lib/pages/album_bulk_download_page.dart::_AlbumBulkDownloadPageState._footer.closure#2",
+                              "lib/pages/album_bulk_download_page.dart::_AlbumBulkDownloadPageState._footer.closure#1",
                             );
                             _download(wholeAlbum: true);
                           },
-                    child: const Text('下载整个专辑'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: const Text('下载整个专辑', textAlign: TextAlign.center),
+                  ),
+                  const SizedBox(height: 10),
+                  FilledButton(
+                    onPressed: _blocked || _total == 0 ? null : _chooseRange,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: colors.primary,
+                      foregroundColor: colors.onPrimary,
+                      minimumSize: const Size(0, 46),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: _submitting
+                        ? SizedBox.square(
+                            dimension: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: colors.onPrimary,
+                            ),
+                          )
+                        : Text(
+                            _selectedCount == 0
+                                ? '下载选定范围'
+                                : '下载所选 ($_selectedCount)',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
                   ),
                 ],
               ),
-            if (wide) const SizedBox(height: 10),
-            FilledButton(
-              onPressed: _blocked || _total == 0 ? null : _chooseRange,
-              style: FilledButton.styleFrom(
-                backgroundColor: _red,
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: _red.withValues(alpha: .30),
-                disabledForegroundColor: Colors.white,
-                minimumSize: const Size(0, 48),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 12,
-                ),
-                shape: const StadiumBorder(),
-              ),
-              child: _submitting
-                  ? const SizedBox.square(
-                      dimension: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
+            )
+          : Center(
+              heightFactor: 1,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: LiquidGlassSurface(
+                  tone: GlassTone.chrome,
+                  sigma: 22,
+                  edge: GlassEdge.none,
+                  borderRadius: BorderRadius.circular(32),
+                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                  child: Row(
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _openDownloads,
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: colors.surface.withValues(
+                            alpha: dark ? 0.34 : 0.72,
+                          ),
+                          foregroundColor: colors.onSurface,
+                          side: BorderSide(
+                            color: colors.outlineVariant.withValues(alpha: 0.4),
+                          ),
+                          minimumSize: const Size(0, 46),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          shape: const StadiumBorder(),
+                        ),
+                        icon: const Icon(Icons.folder_outlined, size: 18),
+                        label: const Text('我的下载'),
                       ),
-                    )
-                  : Text(
-                      _selectedCount == 0
-                          ? '下载选定范围声音'
-                          : '下载选定范围声音（$_selectedCount）',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 16),
-                    ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: _blocked || _total == 0
+                              ? null
+                              : _chooseRange,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: colors.primary,
+                            foregroundColor: colors.onPrimary,
+                            minimumSize: const Size(0, 46),
+                            shape: const StadiumBorder(),
+                          ),
+                          icon: _submitting
+                              ? SizedBox.square(
+                                  dimension: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: colors.onPrimary,
+                                  ),
+                                )
+                              : const Icon(Icons.download_rounded, size: 19),
+                          label: Text(
+                            _selectedCount == 0
+                                ? '下载选定范围'
+                                : '下载所选 ($_selectedCount)',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ],
-        ),
-      ),
     );
   }
 
@@ -1510,31 +1563,60 @@ class _AlbumBulkDownloadPageState extends State<AlbumBulkDownloadPage> {
     AppLog.instance.trace(
       "lib/pages/album_bulk_download_page.dart::_AlbumBulkDownloadPageState._rangeButton",
     );
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final first = (_firstPage - 1) * _pageSize + 1;
     final end = math.min(_lastPage * _pageSize, _total);
-    return TextButton(
-      onPressed: _blocked || _total == 0
+    return InkWell(
+      borderRadius: BorderRadius.circular(999),
+      onTap: _blocked || _total == 0
           ? null
           : () {
               AppLog.instance.trace(
                 "lib/pages/album_bulk_download_page.dart::_AlbumBulkDownloadPageState._rangeButton.closure#1",
               );
-              return setState(() {
+              setState(() {
                 AppLog.instance.trace(
                   "lib/pages/album_bulk_download_page.dart::_AlbumBulkDownloadPageState._rangeButton.closure#1.closure#1",
                 );
                 _pickerOpen = !_pickerOpen;
               });
             },
-      style: TextButton.styleFrom(
-        foregroundColor: Theme.of(context).colorScheme.outline,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(child: Text(_total == 0 ? '选集' : '选集（$first–$end）')),
-          Icon(_pickerOpen ? Icons.arrow_drop_up : Icons.arrow_drop_down),
-        ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: _pickerOpen
+              ? colors.primaryContainer.withValues(alpha: 0.7)
+              : colors.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: _pickerOpen
+                ? colors.primary.withValues(alpha: 0.45)
+                : colors.outlineVariant.withValues(alpha: 0.35),
+            width: 0.8,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              _total == 0 ? '选集' : '选集 $first–$end',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: _pickerOpen ? colors.primary : colors.onSurface,
+                fontWeight: FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            const SizedBox(width: 2),
+            Icon(
+              _pickerOpen
+                  ? Icons.keyboard_arrow_up_rounded
+                  : Icons.keyboard_arrow_down_rounded,
+              size: 18,
+              color: _pickerOpen ? colors.primary : colors.onSurfaceVariant,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1696,37 +1778,86 @@ class _AlbumBulkDownloadPageState extends State<AlbumBulkDownloadPage> {
               });
             }
           }
+          final colors = Theme.of(context).colorScheme;
           return Center(
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: wide ? 1280 : 960),
               child: wide
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(child: _catalogueBody(wide: true)),
-                        const VerticalDivider(width: 1),
-                        SizedBox(width: 260, child: _wideRail()),
-                      ],
+                  ? Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: colors.surfaceContainerLow
+                                    .withValues(alpha: 0.72),
+                                borderRadius: BorderRadius.circular(24),
+                                border: Border.all(
+                                  color: colors.outlineVariant
+                                      .withValues(alpha: 0.25),
+                                  width: 0.8,
+                                ),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: _catalogueBody(wide: true),
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          SizedBox(
+                            width: 280,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: colors.surfaceContainerLow
+                                    .withValues(alpha: 0.72),
+                                borderRadius: BorderRadius.circular(24),
+                                border: Border.all(
+                                  color: colors.outlineVariant
+                                      .withValues(alpha: 0.25),
+                                  width: 0.8,
+                                ),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: _wideRail(),
+                            ),
+                          ),
+                        ],
+                      ),
                     )
                   : Column(
                       children: [
                         Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 4,
-                          ),
+                          padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
                           child: Row(
                             children: [
-                              Expanded(
-                                child: Text(
-                                  '共$_total集',
-                                  style: TextStyle(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .outline,
+                              Text(
+                                '共$_total集',
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
+                                      fontWeight: FontWeight.w500,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                              ),
+                              const Spacer(),
+                              TextButton(
+                                onPressed: _blocked || _total == 0
+                                    ? null
+                                    : () => _download(wholeAlbum: true),
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(0, 34),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
                                   ),
                                 ),
+                                child: const Text('下载全部'),
                               ),
+                              const SizedBox(width: 4),
                               Flexible(child: _rangeButton()),
                             ],
                           ),
@@ -1750,7 +1881,7 @@ class _AlbumBulkDownloadPageState extends State<AlbumBulkDownloadPage> {
                                     Positioned.fill(
                                       child: ModalBarrier(
                                         color: Colors.black.withValues(
-                                          alpha: .68,
+                                          alpha: .38,
                                         ),
                                         dismissible: true,
                                         onDismiss: () {

@@ -2,12 +2,16 @@
 // Copyright 2014 The Flutter Authors; BSD-3-Clause licensed.
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import '../../services/http_log_attempt.dart';
 import "../../services/app_log.dart";
@@ -21,6 +25,54 @@ class LoggedNetworkImage extends ImageProvider<LoggedNetworkImage> {
   final Map<String, String>? headers;
 
   static final HttpClient _httpClient = HttpClient()..autoUncompress = false;
+  static Future<Directory?>? _cacheDirFuture;
+
+  static Future<Directory?> _resolveCacheDir() {
+    return _cacheDirFuture ??= () async {
+      try {
+        final temp = await getTemporaryDirectory();
+        final dir = Directory(p.join(temp.path, 'xmair_image_cache'));
+        if (!await dir.exists()) {
+          await dir.create(recursive: true);
+        }
+        return dir;
+      } catch (_) {
+        return null;
+      }
+    }();
+  }
+
+  static String _cacheFileName(String url) =>
+      sha256.convert(utf8.encode(url)).toString();
+
+  static Future<File?> _cachedFileFor(String url) async {
+    final dir = await _resolveCacheDir();
+    if (dir == null) return null;
+    final file = File(p.join(dir.path, _cacheFileName(url)));
+    try {
+      if (await file.exists()) {
+        final stat = await file.stat();
+        if (stat.size > 0) return file;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  static Future<void> _storeCacheBytes(String url, Uint8List bytes) async {
+    if (bytes.isEmpty) return;
+    final dir = await _resolveCacheDir();
+    if (dir == null) return;
+    final target = File(p.join(dir.path, _cacheFileName(url)));
+    final tmp = File('${target.path}.tmp');
+    try {
+      await tmp.writeAsBytes(bytes, flush: false);
+      await tmp.rename(target.path);
+    } catch (_) {
+      try {
+        if (await tmp.exists()) await tmp.delete();
+      } catch (_) {}
+    }
+  }
 
   @override
   Future<LoggedNetworkImage> obtainKey(ImageConfiguration configuration) {
@@ -65,6 +117,21 @@ class LoggedNetworkImage extends ImageProvider<LoggedNetworkImage> {
     AppLog.instance.trace(
       "lib/common/widgets/logged_network_image.dart::LoggedNetworkImage._loadAsync",
     );
+
+    final cacheable = key.headers == null || key.headers!.isEmpty;
+    if (cacheable) {
+      final cachedFile = await _cachedFileFor(key.url);
+      if (cachedFile != null) {
+        try {
+          final buffer = await ui.ImmutableBuffer.fromFilePath(cachedFile.path);
+          final codec = await decode(buffer);
+          unawaited(chunkEvents.close());
+          return codec;
+        } catch (_) {
+          // Corrupt cache entry: fall through to network fetch.
+        }
+      }
+    }
 
     Map<String, dynamic> visibleHeaders =
         key.headers ?? const <String, String>{};
@@ -258,6 +325,9 @@ class LoggedNetworkImage extends ImageProvider<LoggedNetworkImage> {
         if (bytes.lengthInBytes == 0) {
           throw Exception('NetworkImage is an empty file: $initialUri');
         }
+        if (cacheable) {
+          unawaited(_storeCacheBytes(key.url, bytes));
+        }
         final codec = await decode(
           await ui.ImmutableBuffer.fromUint8List(bytes),
         );
@@ -301,9 +371,6 @@ class LoggedNetworkImage extends ImageProvider<LoggedNetworkImage> {
 
   @override
   bool operator ==(Object other) {
-    AppLog.instance.trace(
-      "lib/common/widgets/logged_network_image.dart::LoggedNetworkImage.operator==",
-    );
     return other.runtimeType == runtimeType &&
         other is LoggedNetworkImage &&
         other.url == url &&
@@ -313,10 +380,6 @@ class LoggedNetworkImage extends ImageProvider<LoggedNetworkImage> {
 
   @override
   int get hashCode {
-    AppLog.instance.trace(
-      "lib/common/widgets/logged_network_image.dart::LoggedNetworkImage.hashCode.get",
-    );
-
     var headersHash = 0;
     final values = headers;
     if (values != null) {

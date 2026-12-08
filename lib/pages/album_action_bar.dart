@@ -60,35 +60,45 @@ class AlbumActionBar extends StatelessWidget {
                   children: [
                     Flexible(
                       flex: 2,
-                      child: TextButton(
+                      child: OutlinedButton.icon(
                         onPressed: subscriptionBusy ? null : onSubscribe,
-                        style: TextButton.styleFrom(
+                        style: OutlinedButton.styleFrom(
                           backgroundColor: colors.surface.withValues(
-                            alpha: dark ? 0.28 : 0.56,
+                            alpha: dark ? 0.34 : 0.72,
                           ),
                           foregroundColor: subscribed == true
                               ? colors.onSurfaceVariant
                               : colors.primary,
+                          side: BorderSide(
+                            color: subscribed == true
+                                ? colors.outlineVariant.withValues(alpha: 0.4)
+                                : colors.primary.withValues(alpha: 0.35),
+                            width: 1,
+                          ),
                           minimumSize: const Size(96, 46),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
                           shape: const StadiumBorder(),
                         ),
-                        child: subscriptionBusy
+                        icon: subscriptionBusy
                             ? const SizedBox(
-                                width: 18,
-                                height: 18,
+                                width: 16,
+                                height: 16,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
                                 ),
                               )
-                            : Text(
+                            : Icon(
                                 subscribed == true
-                                    ? '✓ 已订阅'
-                                    : subscribed == false
-                                    ? '+ 订阅'
-                                    : '订阅',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                                    ? Icons.bookmark_added_rounded
+                                    : Icons.bookmark_add_outlined,
+                                size: 18,
                               ),
+                        label: Text(
+                          subscribed == true ? '已订阅' : '订阅',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -112,8 +122,8 @@ class AlbumActionBar extends StatelessWidget {
                                 ),
                               )
                             : const Icon(
-                                Icons.play_circle_fill_rounded,
-                                size: 20,
+                                Icons.play_arrow_rounded,
+                                size: 22,
                               ),
                         label: Text(
                           playLabel,

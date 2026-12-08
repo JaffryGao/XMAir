@@ -51,6 +51,7 @@ void _openAlbum(
         return AlbumPageView(
           runtime: runtime,
           albumId: album.id,
+          initialAlbum: album,
           onDownload: onDownload,
           onPlayAlbum: onPlayAlbum,
         );
@@ -1568,16 +1569,24 @@ class _RankPosition extends StatelessWidget {
       'lib/pages/discovery_browse_page.dart::_RankPosition.build',
     );
     final colors = Theme.of(context).colorScheme;
+    final rankColor = switch (position) {
+      1 => const Color(0xFFD97706),
+      2 => const Color(0xFF64748B),
+      3 => const Color(0xFFB45309),
+      _ => colors.onSurfaceVariant,
+    };
     return SizedBox(
       width: MediaQuery.textScalerOf(context).scale(28),
       child: Text(
         position == null ? '' : '$position',
         textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.titleMedium?.copyWith(
-          fontWeight: FontWeight.w600,
-          color: position != null && position! <= 3
-              ? colors.primary
-              : colors.onSurfaceVariant,
+          fontSize: position != null && position! <= 3 ? 17 : 15,
+          fontWeight: position != null && position! <= 3
+              ? FontWeight.w800
+              : FontWeight.w600,
+          color: rankColor,
+          fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
     );

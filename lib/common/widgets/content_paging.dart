@@ -117,59 +117,94 @@ class ContentPaging extends StatelessWidget {
     AppLog.instance.trace(
       'lib/common/widgets/content_paging.dart::ContentPaging.build',
     );
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final last = (total / pageSize).ceil().clamp(1, 10000);
     return Padding(
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        children: [
-          IconButton(
-            tooltip: '上一页',
-            onPressed: busy || page <= 1
-                ? null
-                : () {
-                    AppLog.instance.trace(
-                      'lib/common/widgets/content_paging.dart::ContentPaging.build.closure#1',
-                    );
-                    onPage(page - 1);
-                  },
-            icon: const Icon(Icons.chevron_left),
-          ),
-          Expanded(
-            child: TextButton(
-              onPressed: busy
-                  ? null
-                  : () {
-                      AppLog.instance.trace(
-                        'lib/common/widgets/content_paging.dart::ContentPaging.build.closure#2',
-                      );
-                      _jumpToPage(context);
-                    },
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AdaptiveText(
-                    '第 $page / ${(total / pageSize).ceil().clamp(1, 10000)} 页',
-                  ),
-                  AdaptiveText(
-                    '共 $total 项',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: colors.outlineVariant.withValues(alpha: 0.35),
+              width: 0.8,
             ),
           ),
-          IconButton(
-            tooltip: '下一页',
-            onPressed: busy || page * pageSize >= total
-                ? null
-                : () {
-                    AppLog.instance.trace(
-                      'lib/common/widgets/content_paging.dart::ContentPaging.build.closure#3',
-                    );
-                    onPage(page + 1);
-                  },
-            icon: const Icon(Icons.chevron_right),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: '上一页',
+                style: IconButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                ),
+                onPressed: busy || page <= 1
+                    ? null
+                    : () {
+                        AppLog.instance.trace(
+                          'lib/common/widgets/content_paging.dart::ContentPaging.build.closure#1',
+                        );
+                        onPage(page - 1);
+                      },
+                icon: const Icon(Icons.chevron_left_rounded, size: 20),
+              ),
+              InkWell(
+                borderRadius: BorderRadius.circular(999),
+                onTap: busy
+                    ? null
+                    : () {
+                        AppLog.instance.trace(
+                          'lib/common/widgets/content_paging.dart::ContentPaging.build.closure#2',
+                        );
+                        _jumpToPage(context);
+                      },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AdaptiveText(
+                        '第 $page / $last 页',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      AdaptiveText(
+                        '共 $total 项 · 点击跳转',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                          fontSize: 10.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: '下一页',
+                style: IconButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                ),
+                onPressed: busy || page * pageSize >= total
+                    ? null
+                    : () {
+                        AppLog.instance.trace(
+                          'lib/common/widgets/content_paging.dart::ContentPaging.build.closure#3',
+                        );
+                        onPage(page + 1);
+                      },
+                icon: const Icon(Icons.chevron_right_rounded, size: 20),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

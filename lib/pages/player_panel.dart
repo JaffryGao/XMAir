@@ -9,7 +9,6 @@ import '../api/xmly_client.dart';
 import '../api/xmly_experience.dart';
 import '../common/widgets/adaptive_text.dart';
 import '../common/widgets/app_header.dart';
-import '../common/widgets/app_tab_button.dart';
 import '../common/widgets/confirmation_dialog.dart';
 import '../common/widgets/liquid_glass_surface.dart';
 import '../common/widgets/logged_network_image.dart';
@@ -1236,7 +1235,7 @@ class _PlayerPanelState extends State<PlayerPanel> {
             size: 20,
             semanticLabel: current && _liked ? '取消点赞' : '点赞',
           ),
-          label: count?.toString() ?? '—',
+          label: (count == null || count == 0) ? '收藏' : count.toString(),
         ),
         if (current && _likeError != null)
           SizedBox(
@@ -1489,7 +1488,7 @@ class _PlayerPanelState extends State<PlayerPanel> {
               : Icons.favorite_border_rounded,
           size: 20,
         ),
-        label: count?.toString() ?? '—',
+        label: (count == null || count == 0) ? '收藏' : count.toString(),
       );
     }
     final colors = Theme.of(context).colorScheme;
@@ -1539,7 +1538,7 @@ class _PlayerPanelState extends State<PlayerPanel> {
             backgroundColor: colors.outline,
             child: const Icon(Icons.favorite_border_rounded, size: 20),
           ),
-          label: count?.toString() ?? '—',
+          label: (count == null || count == 0) ? '收藏' : count.toString(),
         );
       },
     );
@@ -1831,8 +1830,8 @@ class _PlayerPanelState extends State<PlayerPanel> {
             ? player.duration
             : 0.0;
         final epoch = player.playbackEpoch;
-        final position =
-            ((_dragEpoch == epoch ? _dragPosition : null) ?? player.position)
+        double resolvePosition(double rawPosition) =>
+            ((_dragEpoch == epoch ? _dragPosition : null) ?? rawPosition)
                 .clamp(0.0, max)
                 .toDouble();
         final settings = player.effectiveSettings;
@@ -1932,47 +1931,51 @@ class _PlayerPanelState extends State<PlayerPanel> {
               ),
               child: KeyedSubtree(
                 key: ValueKey((player, epoch, dock)),
-                child: Slider(
-                  key: dock ? const ValueKey('dockSeekSlider') : null,
-                  padding: EdgeInsets.symmetric(
-                    vertical: dock ? 12 : 22,
-                    horizontal: 5,
-                  ),
-                  value: position,
-                  max: max > 0 ? max : 1,
-                  label: playbackTime(position),
-                  semanticFormatterCallback: playbackTime,
-                  onChangeStart: track == null || max == 0 || _busy
-                      ? null
-                      : (_) {
-                          AppLog.instance.trace(
-                            "lib/pages/player_panel.dart::_PlayerPanelState.build.closure#1.seekSlider.closure#1",
-                          );
-                          _dragEpoch = epoch;
-                        },
-                  onChanged: track == null || max == 0 || _busy
-                      ? null
-                      : (value) {
-                          AppLog.instance.trace(
-                            "lib/pages/player_panel.dart::_PlayerPanelState.build.closure#1.seekSlider.closure#2",
-                          );
-
-                          if (_dragEpoch == epoch &&
-                              player.playbackEpoch == epoch) {
-                            setState(() {
+                child: ValueListenableBuilder<double>(
+                  valueListenable: player.positionListenable,
+                  builder: (context, rawPosition, _) {
+                    final position = resolvePosition(rawPosition);
+                    return Slider(
+                      key: dock ? const ValueKey('dockSeekSlider') : null,
+                      padding: EdgeInsets.symmetric(
+                        vertical: dock ? 12 : 22,
+                        horizontal: 5,
+                      ),
+                      value: position,
+                      max: max > 0 ? max : 1,
+                      label: playbackTime(position),
+                      semanticFormatterCallback: playbackTime,
+                      onChangeStart: track == null || max == 0 || _busy
+                          ? null
+                          : (_) {
                               AppLog.instance.trace(
-                                "lib/pages/player_panel.dart::_PlayerPanelState.build.closure#1.seekSlider.closure#2.closure#1",
+                                "lib/pages/player_panel.dart::_PlayerPanelState.build.closure#1.seekSlider.closure#1",
                               );
-                              _dragPosition = value;
-                            });
-                          }
-                        },
-                  onChangeEnd: track == null || max == 0 || _busy
-                      ? null
-                      : (value) async {
-                          AppLog.instance.trace(
-                            "lib/pages/player_panel.dart::_PlayerPanelState.build.closure#1.seekSlider.closure#3",
-                          );
+                              _dragEpoch = epoch;
+                            },
+                      onChanged: track == null || max == 0 || _busy
+                          ? null
+                          : (value) {
+                              AppLog.instance.trace(
+                                "lib/pages/player_panel.dart::_PlayerPanelState.build.closure#1.seekSlider.closure#2",
+                              );
+
+                              if (_dragEpoch == epoch &&
+                                  player.playbackEpoch == epoch) {
+                                setState(() {
+                                  AppLog.instance.trace(
+                                    "lib/pages/player_panel.dart::_PlayerPanelState.build.closure#1.seekSlider.closure#2.closure#1",
+                                  );
+                                  _dragPosition = value;
+                                });
+                              }
+                            },
+                      onChangeEnd: track == null || max == 0 || _busy
+                          ? null
+                          : (value) async {
+                              AppLog.instance.trace(
+                                "lib/pages/player_panel.dart::_PlayerPanelState.build.closure#1.seekSlider.closure#3",
+                              );
 
                           final selectedEpoch = _dragEpoch;
                           setState(() {
@@ -1994,6 +1997,8 @@ class _PlayerPanelState extends State<PlayerPanel> {
                             return player.seek(value, expectedEpoch: epoch);
                           });
                         },
+                    );
+                  },
                 ),
               ),
             ),
@@ -2122,39 +2127,47 @@ class _PlayerPanelState extends State<PlayerPanel> {
                                       key: const ValueKey('dockPlayPause'),
                                     )
                                   else
-                                    Semantics(
-                                      value:
-                                          '${playbackTime(position)} / ${playbackTime(max)}',
-                                      child: Stack(
-                                        children: [
-                                          playControl(
-                                            key: const ValueKey(
-                                              'dockPlayPause',
-                                            ),
-                                            coverBackground: true,
+                                    Stack(
+                                      children: [
+                                        playControl(
+                                          key: const ValueKey(
+                                            'dockPlayPause',
                                           ),
-                                          Positioned.fill(
-                                            child: IgnorePointer(
-                                              child: ExcludeSemantics(
-                                                child:
-                                                    CircularProgressIndicator(
-                                                      value: max > 0
-                                                          ? position / max
-                                                          : 0,
-                                                      strokeWidth: 2,
-                                                      strokeCap:
-                                                          StrokeCap.round,
-                                                      backgroundColor: colors
-                                                          .onSurface
-                                                          .withValues(
-                                                            alpha: 0.12,
-                                                          ),
-                                                    ),
-                                              ),
+                                          coverBackground: true,
+                                        ),
+                                        Positioned.fill(
+                                          child: IgnorePointer(
+                                            child: ValueListenableBuilder<double>(
+                                              valueListenable:
+                                                  player.positionListenable,
+                                              builder: (context, rawPosition, _) {
+                                                final position =
+                                                    resolvePosition(rawPosition);
+                                                return Semantics(
+                                                  value:
+                                                      '${playbackTime(position)} / ${playbackTime(max)}',
+                                                  child: ExcludeSemantics(
+                                                    child:
+                                                        CircularProgressIndicator(
+                                                          value: max > 0
+                                                              ? position / max
+                                                              : 0,
+                                                          strokeWidth: 2,
+                                                          strokeCap:
+                                                              StrokeCap.round,
+                                                          backgroundColor: colors
+                                                              .onSurface
+                                                              .withValues(
+                                                                alpha: 0.12,
+                                                              ),
+                                                        ),
+                                                  ),
+                                                );
+                                              },
                                             ),
                                           ),
-                                        ],
-                                      ),
+                                        ),
+                                      ],
                                     ),
                                   if (showProgress)
                                     _button(
@@ -2213,12 +2226,20 @@ class _PlayerPanelState extends State<PlayerPanel> {
                                             child: seekSlider(dock: true),
                                           ),
                                           const SizedBox(width: 8),
-                                          Text(
-                                            '${playbackTime(position)} / ${playbackTime(max)}',
-                                            key: const ValueKey(
-                                              'dockPlaybackTime',
-                                            ),
-                                            style: timeStyle,
+                                          ValueListenableBuilder<double>(
+                                            valueListenable:
+                                                player.positionListenable,
+                                            builder: (context, rawPosition, _) {
+                                              final position =
+                                                  resolvePosition(rawPosition);
+                                              return Text(
+                                                '${playbackTime(position)} / ${playbackTime(max)}',
+                                                key: const ValueKey(
+                                                  'dockPlaybackTime',
+                                                ),
+                                                style: timeStyle,
+                                              );
+                                            },
                                           ),
                                         ],
                                       ),
@@ -2327,15 +2348,24 @@ class _PlayerPanelState extends State<PlayerPanel> {
                     const SizedBox(width: 4),
                   ],
                 ),
-                LinearProgressIndicator(
-                  minHeight: 2,
-                  value:
-                      player.loading || player.buffering || _busy || _cancelling
-                      ? null
-                      : max > 0
-                      ? position / max
-                      : 0,
-                  backgroundColor: colors.surfaceContainerHighest,
+                ValueListenableBuilder<double>(
+                  valueListenable: player.positionListenable,
+                  builder: (context, rawPosition, _) {
+                    final position = resolvePosition(rawPosition);
+                    return LinearProgressIndicator(
+                      minHeight: 2,
+                      value:
+                          player.loading ||
+                              player.buffering ||
+                              _busy ||
+                              _cancelling
+                          ? null
+                          : max > 0
+                          ? position / max
+                          : 0,
+                      backgroundColor: colors.surfaceContainerHighest,
+                    );
+                  },
                 ),
               ],
             ),
@@ -2607,14 +2637,21 @@ class _PlayerPanelState extends State<PlayerPanel> {
                 ),
                 const SizedBox(width: 4),
                 Expanded(
-                  child: MagneticRulerProgress(
-                    position: position,
-                    duration: max,
-                    formatTime: playbackTime,
-                    onSeek: (target) {
-                      if (track == null) return;
-                      unawaited(player.seek(target));
-                    },
+                  child: RepaintBoundary(
+                    child: ValueListenableBuilder<double>(
+                      valueListenable: player.positionListenable,
+                      builder: (context, rawPosition, _) {
+                        return MagneticRulerProgress(
+                          position: resolvePosition(rawPosition),
+                          duration: max,
+                          formatTime: playbackTime,
+                          onSeek: (target) {
+                            if (track == null) return;
+                            unawaited(player.seek(target));
+                          },
+                        );
+                      },
+                    ),
                   ),
                 ),
                 const SizedBox(width: 4),
@@ -2628,7 +2665,7 @@ class _PlayerPanelState extends State<PlayerPanel> {
             ),
           ],
         );
-        final controls = Padding(
+        Widget buildControls({required bool coverBackground}) => Padding(
           padding: EdgeInsets.symmetric(
             vertical: compact
                 ? 4
@@ -2651,7 +2688,7 @@ class _PlayerPanelState extends State<PlayerPanel> {
               playControl(
                 key: const ValueKey('playerPlayPause'),
                 size: 64,
-                coverBackground: compact,
+                coverBackground: coverBackground,
               ),
               _button(
                 '下一集',
@@ -2733,37 +2770,107 @@ class _PlayerPanelState extends State<PlayerPanel> {
             top: false,
             child: Column(
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
-                  child: AppTabStrip(
-                    key: const ValueKey('playerContentTabs'),
-                    children: [
-                      for (final (index, label) in [
-                        if (_paneCount == 1) (0, '播放'),
-                        if (_hasManuscript) (1, '文稿'),
-                        (2, '评论'),
-                        (3, '播放列表'),
-                      ])
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: AppTabButton(
-                            key: ValueKey(index),
-                            label: label,
-                            selected:
-                                (_paneCount == 2
-                                    ? _secondaryPage
-                                    : _selectedPage) ==
-                                index,
-                            onPressed: () {
-                              AppLog.instance.trace(
-                                "lib/pages/player_panel.dart::_PlayerPanelState.build.closure#1.closure#9",
-                              );
-                              _selectPage(index);
-                            },
-                          ),
-                        ),
-                    ],
+                GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onVerticalDragEnd: (details) {
+                    if ((details.primaryVelocity ?? 0) > 240) {
+                      unawaited(_navigator.maybePop<void>());
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 420),
+                      child: Builder(
+                        builder: (context) {
+                          final tabs = [
+                            if (_paneCount == 1) (0, '播放'),
+                            if (_hasManuscript) (1, '文稿'),
+                            (2, '评论'),
+                            (3, '播放列表'),
+                          ];
+                          final active = _paneCount == 2
+                              ? _secondaryPage
+                              : _selectedPage;
+                          final dark = theme.brightness == Brightness.dark;
+                          return Container(
+                            key: const ValueKey('playerContentTabs'),
+                            height: 40,
+                            padding: const EdgeInsets.all(3),
+                            decoration: BoxDecoration(
+                              color: colors.surfaceContainerHighest.withValues(
+                                alpha: dark ? 0.52 : 0.62,
+                              ),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              children: [
+                                for (final (index, label) in tabs)
+                                  Expanded(
+                                    child: GestureDetector(
+                                      key: ValueKey(index),
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () {
+                                        AppLog.instance.trace(
+                                          "lib/pages/player_panel.dart::_PlayerPanelState.build.closure#1.closure#9",
+                                        );
+                                        _selectPage(index);
+                                      },
+                                      child: AnimatedContainer(
+                                        duration: const Duration(
+                                          milliseconds: 200,
+                                        ),
+                                        curve: Curves.easeOutCubic,
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          color: active == index
+                                              ? colors.surface
+                                              : Colors.transparent,
+                                          borderRadius: BorderRadius.circular(
+                                            999,
+                                          ),
+                                          boxShadow: active == index
+                                              ? [
+                                                  BoxShadow(
+                                                    color: Colors.black
+                                                        .withValues(
+                                                          alpha: dark
+                                                              ? 0.22
+                                                              : 0.06,
+                                                        ),
+                                                    blurRadius: 6,
+                                                    offset: const Offset(0, 1),
+                                                  ),
+                                                ]
+                                              : const [],
+                                        ),
+                                        child: Text(
+                                          label,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.labelLarge
+                                              ?.copyWith(
+                                                fontSize: 13.5,
+                                                color: active == index
+                                                    ? colors.primary
+                                                    : colors.onSurfaceVariant,
+                                                fontWeight: active == index
+                                                    ? FontWeight.w700
+                                                    : FontWeight.w500,
+                                              ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
                   ),
+                ),
                 ),
                 Expanded(
                   child: LayoutBuilder(
@@ -2790,24 +2897,23 @@ class _PlayerPanelState extends State<PlayerPanel> {
                             );
                             final textHeight = MediaQuery.textScalerOf(context)
                                 .scale(44);
+                            final availableCoverHeight =
+                                constraints.maxHeight -
+                                370 -
+                                textHeight -
+                                (sleep == null ? 0 : 44);
+                            final showLargeCover = availableCoverHeight >= 96;
                             final coverSize = math.min(
                               widePlayer ? 270.0 : 268.0,
                               math.min(
                                 constraints.maxWidth - 64,
-                                math.max(
-                                  140.0,
-                                  constraints.maxHeight -
-                                      370 -
-                                      textHeight -
-                                      (sleep == null ? 0 : 44),
-                                ),
+                                math.max(96.0, availableCoverHeight),
                               ),
                             );
                             return NotificationListener<ScrollNotification>(
                               onNotification: (notification) {
                                 if (!widget.expanded ||
-                                    _paneCount != 1 ||
-                                    _selectedPage != 0 ||
+                                    (_paneCount == 1 && _selectedPage != 0) ||
                                     notification.depth != 0) {
                                   return false;
                                 }
@@ -2821,8 +2927,15 @@ class _PlayerPanelState extends State<PlayerPanel> {
                                   _playerDismissOverscroll +=
                                       -notification.overscroll;
                                 } else if (notification
+                                        is ScrollUpdateNotification &&
+                                    notification.metrics.pixels <=
+                                        notification.metrics.minScrollExtent &&
+                                    (notification.scrollDelta ?? 0) < 0) {
+                                  _playerDismissOverscroll +=
+                                      -notification.scrollDelta!;
+                                } else if (notification
                                     is ScrollEndNotification) {
-                                  if (_playerDismissOverscroll >= 72) {
+                                  if (_playerDismissOverscroll >= 56) {
                                     _playerDismissOverscroll = 0;
                                     unawaited(
                                       _navigator.maybePop<void>().then((_) {}),
@@ -2854,17 +2967,31 @@ class _PlayerPanelState extends State<PlayerPanel> {
                                         mainAxisAlignment:
                                             MainAxisAlignment.spaceBetween,
                                         children: [
-                                          if (!compact)
+                                          if (showLargeCover)
                                             Padding(
                                               padding: const EdgeInsets.only(
                                                 top: 4,
                                                 bottom: 8,
                                               ),
-                                              child: XMAirArtwork(
-                                                url: coverUrl,
-                                                size: coverSize,
-                                                radius: 26,
-                                                glowIntensity: 1.35,
+                                              child: AnimatedScale(
+                                                scale: player.playing
+                                                    ? 1.0
+                                                    : 0.94,
+                                                duration:
+                                                    MediaQuery.disableAnimationsOf(
+                                                      context,
+                                                    )
+                                                    ? Duration.zero
+                                                    : const Duration(
+                                                        milliseconds: 320,
+                                                      ),
+                                                curve: Curves.easeOutCubic,
+                                                child: XMAirArtwork(
+                                                  url: coverUrl,
+                                                  size: coverSize,
+                                                  radius: 26,
+                                                  glowIntensity: 1.35,
+                                                ),
                                               ),
                                             ),
                                           metadata,
@@ -2885,7 +3012,10 @@ class _PlayerPanelState extends State<PlayerPanel> {
                                             child: Column(
                                               mainAxisSize: MainAxisSize.min,
                                               children: [
-                                                controls,
+                                                buildControls(
+                                                  coverBackground:
+                                                      !showLargeCover,
+                                                ),
                                                 progress,
                                                 const SizedBox(height: 6),
                                                 contentActions,
@@ -2956,18 +3086,32 @@ class _PlayerPanelState extends State<PlayerPanel> {
                                 visible: _paneCount == 2
                                     ? page == 0 || page == _secondaryPage
                                     : page == _selectedPage,
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    border: _paneCount == 1
-                                        ? null
-                                        : Border(
-                                            right: BorderSide(
-                                              color: colors.outlineVariant,
+                                child: _paneCount == 2 && page != 0
+                                    ? Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          8,
+                                          0,
+                                          20,
+                                          16,
+                                        ),
+                                        child: Container(
+                                          decoration: BoxDecoration(
+                                            color: colors.surfaceContainerLow
+                                                .withValues(alpha: 0.72),
+                                            borderRadius: BorderRadius.circular(
+                                              24,
+                                            ),
+                                            border: Border.all(
+                                              color: colors.outlineVariant
+                                                  .withValues(alpha: 0.25),
+                                              width: 0.8,
                                             ),
                                           ),
-                                  ),
-                                  child: contents[page],
-                                ),
+                                          clipBehavior: Clip.antiAlias,
+                                          child: contents[page],
+                                        ),
+                                      )
+                                    : contents[page],
                               );
                             },
                           ),

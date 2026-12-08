@@ -18,6 +18,8 @@ class AlbumIntroduction extends StatelessWidget {
     required this.onOpenAlbum,
     this.subscriptionAction,
     this.album,
+    this.compact = false,
+    this.textColor,
     super.key,
   });
 
@@ -27,6 +29,8 @@ class AlbumIntroduction extends StatelessWidget {
   final ValueChanged<Album> onOpenAlbum;
   final Widget? subscriptionAction;
   final Album? album;
+  final bool compact;
+  final Color? textColor;
 
   void _open(BuildContext context) {
     AppLog.instance.trace(
@@ -62,6 +66,39 @@ class AlbumIntroduction extends StatelessWidget {
     AppLog.instance.trace(
       "lib/pages/album_introduction.dart::AlbumIntroduction.build",
     );
+    if (compact) {
+      final theme = Theme.of(context);
+      final muted = textColor ?? theme.colorScheme.onSurfaceVariant;
+      return InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () {
+          AppLog.instance.trace(
+            "lib/pages/album_introduction.dart::AlbumIntroduction.build.closure#1",
+          );
+          _open(context);
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  text.trim().isNotEmpty ? text.trim() : '查看完整简介与相关推荐',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: muted,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Icon(Icons.chevron_right_rounded, size: 18, color: muted),
+            ],
+          ),
+        ),
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

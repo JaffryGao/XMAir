@@ -38,6 +38,27 @@ class AppStorage {
   bool _closed = false;
   bool _lockClosed = false, _lockUnlocked = false;
 
+  static dynamic _deepCopyValue(dynamic value) {
+    if (value is Map) {
+      return <String, dynamic>{
+        for (final entry in value.entries)
+          entry.key.toString(): _deepCopyValue(entry.value),
+      };
+    }
+    if (value is List) {
+      return <dynamic>[for (final item in value) _deepCopyValue(item)];
+    }
+    return value;
+  }
+
+  static Map<String, dynamic> _deepCopyMap(Map<String, dynamic> source) =>
+      <String, dynamic>{
+        for (final entry in source.entries)
+          entry.key: _deepCopyValue(entry.value),
+      };
+
+  static final JsonUtf8Encoder _jsonUtf8Encoder = JsonUtf8Encoder();
+
   Map<String, dynamic> get state {
     AppLog.instance.trace("lib/storage/app_storage.dart::AppStorage.state.get");
     return _state;
@@ -242,12 +263,12 @@ class AppStorage {
           );
           throw error;
         }
-        final next = jsonDecode(jsonEncode(_state)) as Map<String, dynamic>;
+        final next = _deepCopyMap(_state);
         update(next);
         final List<int> bytes;
         try {
           _validate(next);
-          bytes = utf8.encode(jsonEncode(next));
+          bytes = _jsonUtf8Encoder.convert(next);
         } catch (error, stack) {
           if (!(error is StorageException && error.code == 'secret_in_state')) {
             AppLog.instance.write(
