@@ -3,8 +3,8 @@
   <h1>XMAir</h1>
   <p>基于 XMPlus 深度魔改重构的极简液态玻璃音频客户端（ximalaya 第三方客户端）</p>
 
-  ![Flutter](https://img.shields.io/badge/Flutter-3.47+-02569B?logo=flutter&logoColor=white)
-  ![Dart](https://img.shields.io/badge/Dart-3.13+-0175C2?logo=dart&logoColor=white)
+  ![Flutter](https://img.shields.io/badge/Flutter-3.50+-02569B?logo=flutter&logoColor=white)
+  ![Dart](https://img.shields.io/badge/Dart-3.14+-0175C2?logo=dart&logoColor=white)
   ![Android](https://img.shields.io/badge/Android-ARM64%20%7C%20120Hz-3DDC84?logo=android&logoColor=white)
   ![Liquid Glass](https://img.shields.io/badge/Shader-Liquid%20Glass%20GLSL-4F93F7)
   ![MediaKit](https://img.shields.io/badge/Audio-media__kit%20%2B%20audio__service-5E35B1)
@@ -20,9 +20,17 @@
 
 ## 界面预览
 
-| 未播放任何音频状态 | 播放蓝色专辑状态（白天模式） | 播放红色专辑状态（深夜模式） |
+### 手机端
+
+| 发现首页 | 沉浸式专辑详情 | 播放详情 |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/idle.png" width="260" alt="未播放状态"> | <img src="docs/screenshots/blue_day.png" width="260" alt="蓝色专辑白天模式"> | <img src="docs/screenshots/red_night.png" width="260" alt="红色专辑深夜模式"> |
+| <img src="docs/screenshots/phone_home.png" width="260" alt="手机端发现首页"> | <img src="docs/screenshots/phone_album.png" width="260" alt="手机端沉浸式专辑详情"> | <img src="docs/screenshots/phone_player.png" width="260" alt="手机端播放详情"> |
+
+### 平板端
+
+| 平板横屏（发现与紧凑液态底栏） | 平板竖屏（双栏设置与外观） |
+| :---: | :---: |
+| <img src="docs/screenshots/tablet_landscape.png" width="500" alt="平板横屏首页"> | <img src="docs/screenshots/tablet_portrait.png" width="260" alt="平板竖屏设置页"> |
 
 ## 核心特性
 
