@@ -28,6 +28,7 @@ import 'playback_speed_control.dart';
 import 'player_queue_panel.dart';
 import 'playback_volume_control.dart';
 import 'track_comments_panel.dart';
+import 'vinyl/vinyl_immersive_view.dart';
 
 void _recordPlayerPanelError(
   String operation,
@@ -88,21 +89,29 @@ String playbackTime(double seconds) {
 /// The compact player lives outside Navigator, so its measured box is the
 /// shared-element destination rather than a Hero in the previous route.
 class PlayerPanelRoute extends MaterialPageRoute<void> {
-  PlayerPanelRoute({required AppRuntime runtime, required this.returnTarget})
-    : super(
-        settings: const RouteSettings(name: PlayerPanel.routeName),
-        allowSnapshotting: false,
-        builder: (_) {
-          AppLog.instance.trace(
-            'lib/pages/player_panel.dart::PlayerPanelRoute.new.closure#1',
-          );
-          return PlayerPanel(runtime: runtime, expanded: true);
-        },
-      ) {
+  PlayerPanelRoute({
+    required AppRuntime runtime,
+    required this.returnTarget,
+    this.initialImmersive,
+  }) : super(
+         settings: const RouteSettings(name: PlayerPanel.routeName),
+         allowSnapshotting: false,
+         builder: (_) {
+           AppLog.instance.trace(
+             'lib/pages/player_panel.dart::PlayerPanelRoute.new.closure#1',
+           );
+           return PlayerPanel(
+             runtime: runtime,
+             expanded: true,
+             initialImmersive: initialImmersive,
+           );
+         },
+       ) {
     AppLog.instance.trace('lib/pages/player_panel.dart::PlayerPanelRoute.new');
   }
 
   final GlobalKey returnTarget;
+  final bool? initialImmersive;
   double? _commitValue, _commitStart;
 
   double get expansion {
@@ -296,6 +305,7 @@ class PlayerPanel extends StatefulWidget {
     this.expanded = false,
     this.miniWindow = false,
     this.integratedMini = false,
+    this.initialImmersive,
     this.miniPlayerKey,
     this.onExpand,
     this.navigatorKey,
@@ -307,6 +317,7 @@ class PlayerPanel extends StatefulWidget {
   final bool expanded;
   final bool miniWindow;
   final bool integratedMini;
+  final bool? initialImmersive;
   final GlobalKey? miniPlayerKey;
   final VoidCallback? onExpand;
   final GlobalKey<NavigatorState>? navigatorKey;
@@ -332,6 +343,10 @@ class _PlayerPanelState extends State<PlayerPanel> {
   final _keyboardFocus = FocusNode(
     debugLabel: 'Player shortcuts',
     skipTraversal: true,
+  );
+  final ValueNotifier<bool> _standbyMode = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> _vinylManuscriptVisible = ValueNotifier<bool>(
+    false,
   );
   bool _busy = false, _cancelling = false;
   double? _dragPosition;
@@ -384,6 +399,10 @@ class _PlayerPanelState extends State<PlayerPanel> {
     _runtime.addListener(_manuscriptContextChanged);
     _runtime.addListener(_creatorContextChanged);
     if (widget.expanded) {
+      if (widget.initialImmersive != null &&
+          _runtime.playerImmersiveMode.value != widget.initialImmersive!) {
+        unawaited(_runtime.setPlayerImmersiveMode(widget.initialImmersive!));
+      }
       unawaited(_refreshFavorite());
       _refreshLikes();
       unawaited(_refreshManuscript());
@@ -448,6 +467,8 @@ class _PlayerPanelState extends State<PlayerPanel> {
     }
     _retiredPages.clear();
     _keyboardFocus.dispose();
+    _standbyMode.dispose();
+    _vinylManuscriptVisible.dispose();
     super.dispose();
   }
 
@@ -487,7 +508,22 @@ class _PlayerPanelState extends State<PlayerPanel> {
         keyboard.isShiftPressed) {
       return KeyEventResult.ignored;
     }
-    if (widget.expanded && _paneCount == 1 && _selectedPage != 0) {
+    if (event.logicalKey == LogicalKeyboardKey.escape &&
+        widget.expanded &&
+        _runtime.playerImmersiveMode.value) {
+      if (_standbyMode.value) {
+        if (event is KeyDownEvent) _standbyMode.value = false;
+        return KeyEventResult.handled;
+      }
+      if (_vinylManuscriptVisible.value) {
+        if (event is KeyDownEvent) _vinylManuscriptVisible.value = false;
+        return KeyEventResult.handled;
+      }
+    }
+    if (widget.expanded &&
+        !_runtime.playerImmersiveMode.value &&
+        _paneCount == 1 &&
+        _selectedPage != 0) {
       return KeyEventResult.ignored;
     }
     final player = _runtime.player;
@@ -1654,6 +1690,10 @@ class _PlayerPanelState extends State<PlayerPanel> {
     AppLog.instance.trace(
       "lib/pages/player_panel.dart::_PlayerPanelState._expand",
     );
+    if (_runtime.openPlayerHandler != null) {
+      _runtime.openPlayer();
+      return;
+    }
     _navigator.push(
       MaterialPageRoute<void>(
         settings: const RouteSettings(name: PlayerPanel.routeName),
@@ -1663,6 +1703,70 @@ class _PlayerPanelState extends State<PlayerPanel> {
           );
           return PlayerPanel(runtime: _runtime, expanded: true);
         },
+      ),
+    );
+  }
+
+  Future<void> _addBookmark() async {
+    final player = _runtime.player;
+    if (player.current == null || _busy || _cancelling) return;
+    await _act(() async {
+      final savedPosition = player.position;
+      await player.bookmark();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('已添加书签 · ${playbackTime(savedPosition)}'),
+          ),
+        );
+      }
+    });
+  }
+
+  void _openQueueSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        child: SizedBox(
+          height: MediaQuery.sizeOf(sheetContext).height * 0.68,
+          child: LiquidGlassSurface(
+            tone: GlassTone.elevated,
+            sigma: 24,
+            edge: GlassEdge.none,
+            borderRadius: BorderRadius.circular(28),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 10, 6),
+                  child: Row(
+                    children: [
+                      Text(
+                        '播放列表',
+                        style: Theme.of(sheetContext).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      const Spacer(),
+                      IconButton(
+                        onPressed: () => Navigator.pop(sheetContext),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: PlayerQueuePanel(
+                    key: ValueKey(_runtime.player),
+                    runtime: _runtime,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -2521,19 +2625,7 @@ class _PlayerPanelState extends State<PlayerPanel> {
                   ? null
                   : () {
                       Navigator.of(context).pop();
-                      _act(() async {
-                        final savedPosition = player.position;
-                        await player.bookmark();
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                '已添加书签 · ${playbackTime(savedPosition)}',
-                              ),
-                            ),
-                          );
-                        }
-                      });
+                      unawaited(_addBookmark());
                     },
               icon: const Icon(Icons.bookmark_add_outlined, size: 20),
               label: '书签',
@@ -2757,6 +2849,13 @@ class _PlayerPanelState extends State<PlayerPanel> {
                 title: const Text('正在收听'),
                 centerTitle: true,
                 actions: [
+                  IconButton(
+                    key: const ValueKey('toggleVinylImmersive'),
+                    tooltip: '切换黑胶沉浸模式',
+                    onPressed: () =>
+                        unawaited(_runtime.setPlayerImmersiveMode(true)),
+                    icon: const Icon(Icons.album_outlined),
+                  ),
                   IconButton(
                     tooltip: '播放设置',
                     onPressed: _settings,
@@ -3125,7 +3224,50 @@ class _PlayerPanelState extends State<PlayerPanel> {
           ),
           ),
         );
-        return _withKeyboard(page);
+        return ValueListenableBuilder<bool>(
+          valueListenable: _runtime.playerImmersiveMode,
+          builder: (context, immersive, _) {
+            if (!immersive) return _withKeyboard(page);
+            return _withKeyboard(
+              VinylImmersiveView(
+                runtime: _runtime,
+                track: track,
+                creatorAlbum: _creatorAlbum,
+                manuscript: _manuscript,
+                manuscriptLoading: _manuscriptLoading,
+                manuscriptError: _manuscriptError,
+                busy: _busy,
+                cancelling: _cancelling,
+                errorText: message,
+                formatTime: playbackTime,
+                onDismiss: () => Navigator.of(context).maybePop(),
+                onSwitchStandard: () =>
+                    unawaited(_runtime.setPlayerImmersiveMode(false)),
+                onOpenSettings: _settings,
+                onOpenAlbum: _openAlbum,
+                onOpenQueueSheet: _openQueueSheet,
+                onPlayPause: _playPause,
+                onSeekCommit: (target, {expectedEpoch}) {
+                  if (track == null) return;
+                  unawaited(
+                    _act(
+                      () => player.seek(
+                        target,
+                        expectedEpoch: expectedEpoch,
+                      ),
+                    ),
+                  );
+                },
+                onRetryManuscript: () =>
+                    unawaited(_refreshManuscript(force: true)),
+                onAddBookmark: () => unawaited(_addBookmark()),
+                onAct: _act,
+                standbyModeListenable: _standbyMode,
+                manuscriptVisibleListenable: _vinylManuscriptVisible,
+              ),
+            );
+          },
+        );
       },
     );
   }

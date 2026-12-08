@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Port of xmly/history.py. Cloud progress is independent of listening debit.
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart';
 
@@ -89,6 +90,7 @@ class XmlyHistory {
     final duration = _integer(raw['length']).clamp(0, 2147483647);
     var position = _integer(raw['breakSecond']).clamp(0, 2147483647);
     if (duration > 0) position = position.clamp(0, duration);
+    final endedAtMs = _integer(raw['endedAt']).clamp(0, 2115354119000);
     final cover = Album.fromApi({
       'albumId': album,
       'cover_url': raw['itemCoverUrl'],
@@ -101,7 +103,8 @@ class XmlyHistory {
       'title': '${raw['childTitle'] ?? ''}',
       'album_title': '${raw['itemTitle'] ?? ''}',
       if (cover != null) 'cover_url': cover.toString(),
-      'updated_at': _integer(raw['endedAt']).clamp(0, 2115354119000) / 1000.0,
+      'updated_at': endedAtMs / 1000.0,
+      'updated_at_ms': endedAtMs,
     };
   }
 
@@ -127,17 +130,22 @@ class XmlyHistory {
     return _records();
   }
 
-  Future<List<Map<String, dynamic>>> _records({
+  /// Fetches recent pages without scanning the full 50-page history for fast
+  /// cross-device catch-up checks.
+  Future<List<Map<String, dynamic>>> recentRecords({
+    int pageSize = 50,
+    int maxPages = 3,
     bool Function()? isActive,
-    void Function(Iterable<Map<String, dynamic>>)? onPage,
   }) async {
-    AppLog.instance.trace("lib/api/xmly_history.dart::XmlyHistory._records");
+    AppLog.instance.trace("lib/api/xmly_history.dart::XmlyHistory.recentRecords");
 
+    final boundedSize = pageSize.clamp(1, 100);
+    final boundedPages = maxPages.clamp(1, 50);
     final context = _context();
     final identity = client.cacheIdentity;
     final items = <String, Map<String, dynamic>>{};
     final pages = <String>{};
-    for (var page = 1; page <= 50; page++) {
+    for (var page = 1; page <= boundedPages; page++) {
       if (isActive != null && !isActive()) return const [];
       final response = await client.request(
         'GET',
@@ -145,7 +153,7 @@ class XmlyHistory {
         '/nyx/v1/history/query/android',
         query: {
           'pageId': '$page',
-          'pageSize': '100',
+          'pageSize': '$boundedSize',
           'syncPoint': '0',
           'timeStamp': '${_clock().millisecondsSinceEpoch}',
           'uid': context['uid'],
@@ -158,7 +166,9 @@ class XmlyHistory {
       final data = _data(response);
       final raw = data['listenModels'];
       final more = data['hasMore'] ?? false;
-      if (raw is! List || more is! bool || raw.length > 100) {
+      if (raw is! List ||
+          more is! bool ||
+          raw.length > math.max(boundedSize, 100)) {
         throw XmlyException('invalid_response', '历史分页格式无效');
       }
       if (raw.isNotEmpty && !pages.add(jsonEncode(raw))) {
@@ -168,9 +178,67 @@ class XmlyHistory {
         final item = normalize(row);
         if (item == null) continue;
         final id = item['track_id'] as String;
-        if (!items.containsKey(id) ||
-            (item['updated_at'] as double) >
-                (items[id]!['updated_at'] as double)) {
+        final itemAt = item['updated_at_ms'] as int;
+        final existingAt = items[id]?['updated_at_ms'] as int? ?? -1;
+        if (!items.containsKey(id) || itemAt > existingAt) {
+          items[id] = item;
+        }
+      }
+      if (items.isNotEmpty || !more || raw.isEmpty) {
+        break;
+      }
+    }
+    return items.values.toList()..sort((a, b) {
+      return (b['updated_at_ms'] as int).compareTo(a['updated_at_ms'] as int);
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> _records({
+    int pageSize = 100,
+    int maxPages = 50,
+    bool Function()? isActive,
+    void Function(Iterable<Map<String, dynamic>>)? onPage,
+  }) async {
+    AppLog.instance.trace("lib/api/xmly_history.dart::XmlyHistory._records");
+
+    final context = _context();
+    final identity = client.cacheIdentity;
+    final items = <String, Map<String, dynamic>>{};
+    final pages = <String>{};
+    for (var page = 1; page <= maxPages; page++) {
+      if (isActive != null && !isActive()) return const [];
+      final response = await client.request(
+        'GET',
+        XmlyClient.cachedAlbumOrigin,
+        '/nyx/v1/history/query/android',
+        query: {
+          'pageId': '$page',
+          'pageSize': '$pageSize',
+          'syncPoint': '0',
+          'timeStamp': '${_clock().millisecondsSinceEpoch}',
+          'uid': context['uid'],
+        },
+      );
+      if (isActive != null && !isActive()) return const [];
+      if (identity != client.cacheIdentity) {
+        throw XmlyException('account_changed', '查询期间账号已变更，请重试');
+      }
+      final data = _data(response);
+      final raw = data['listenModels'];
+      final more = data['hasMore'] ?? false;
+      if (raw is! List || more is! bool || raw.length > math.max(pageSize, 100)) {
+        throw XmlyException('invalid_response', '历史分页格式无效');
+      }
+      if (raw.isNotEmpty && !pages.add(jsonEncode(raw))) {
+        throw XmlyException('repeated_page', '历史服务返回重复分页');
+      }
+      for (final row in raw) {
+        final item = normalize(row);
+        if (item == null) continue;
+        final id = item['track_id'] as String;
+        final itemAt = item['updated_at_ms'] as int;
+        final existingAt = items[id]?['updated_at_ms'] as int? ?? -1;
+        if (!items.containsKey(id) || itemAt > existingAt) {
           items[id] = item;
         }
       }
@@ -180,8 +248,8 @@ class XmlyHistory {
           AppLog.instance.trace(
             "lib/api/xmly_history.dart::XmlyHistory._records.closure#1",
           );
-          return (b['updated_at'] as double).compareTo(
-            a['updated_at'] as double,
+          return (b['updated_at_ms'] as int).compareTo(
+            a['updated_at_ms'] as int,
           );
         });
       }
@@ -210,6 +278,7 @@ class XmlyHistory {
     String trackId = '',
     Duration? timeout,
     bool Function()? isActive,
+    bool stopOnFirstMatch = false,
   }) async {
     AppLog.instance.trace("lib/api/xmly_history.dart::XmlyHistory.progress");
 
@@ -220,6 +289,7 @@ class XmlyHistory {
       throw ArgumentError('历史查询等待时间无效');
     }
     var active = true;
+    var matchedEarly = false;
     Map<String, dynamic>? latest;
     final scan =
         _records(
@@ -227,7 +297,7 @@ class XmlyHistory {
             AppLog.instance.trace(
               "lib/api/xmly_history.dart::XmlyHistory.progress.closure#1",
             );
-            return active && (isActive?.call() ?? true);
+            return active && !matchedEarly && (isActive?.call() ?? true);
           },
           onPage: (items) {
             AppLog.instance.trace(
@@ -239,10 +309,13 @@ class XmlyHistory {
               if ((album.isEmpty || item['album_id'] == album) &&
                   (track.isEmpty || item['track_id'] == track) &&
                   (latest == null ||
-                      (item['updated_at'] as double) >
-                          (latest!['updated_at'] as double))) {
+                      (item['updated_at_ms'] as int) >
+                          (latest!['updated_at_ms'] as int))) {
                 latest = item;
               }
+            }
+            if (stopOnFirstMatch && latest != null) {
+              matchedEarly = true;
             }
           },
         ).then((_) {

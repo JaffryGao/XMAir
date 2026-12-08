@@ -792,6 +792,12 @@ class ConfigArchive {
         throw const FormatException();
       if (value.containsKey('oledBlack') && value['oledBlack'] is! bool)
         throw const FormatException();
+      if (value.containsKey('dynamicArtworkTheme') &&
+          value['dynamicArtworkTheme'] is! bool)
+        throw const FormatException();
+      if (value.containsKey('playerImmersiveMode') &&
+          value['playerImmersiveMode'] is! bool)
+        throw const FormatException();
       if (value.containsKey('seedColor') &&
           (value['seedColor'] is! int ||
               (value['seedColor'] as int) < 0 ||

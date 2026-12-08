@@ -13,3 +13,6 @@
 -dontwarn androidx.window.sidecar.SidecarInterface
 -dontwarn androidx.window.sidecar.SidecarProvider
 -dontwarn androidx.window.sidecar.SidecarWindowLayoutInfo
+
+-keep class teikengstudio.xmplus.**WidgetProvider { *; }
+-keep class teikengstudio.xmplus.background.** { *; }

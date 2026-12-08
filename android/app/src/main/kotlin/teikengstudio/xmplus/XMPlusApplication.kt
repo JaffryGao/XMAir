@@ -7,6 +7,7 @@ import android.system.OsConstants
 import android.util.AtomicFile
 import android.util.Log
 import org.json.JSONObject
+import teikengstudio.xmplus.background.WidgetChannelBridge
 import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
@@ -16,6 +17,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 class XMPlusApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        WidgetChannelBridge.handler = { context, call, result ->
+            XMAirWidgetProvider.handleMethodCall(context, call, result)
+        }
+        XMAirWidgetProvider.resetStalePlayingOnProcessStart(this)
         val metadata = JSONObject()
             .put("sessionId", UUID.randomUUID().toString())
             .put("pid", Process.myPid())

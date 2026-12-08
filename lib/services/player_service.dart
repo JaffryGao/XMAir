@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
@@ -67,6 +68,24 @@ class _DownloadDeclined extends DownloadStopped {
   const _DownloadDeclined();
 }
 
+class SyncRollbackSnapshot {
+  const SyncRollbackSnapshot({
+    required this.queue,
+    required this.position,
+    required this.restoredTrackId,
+    required this.restoredPosition,
+    required this.restoredUpdatedAt,
+    required this.lastLocalActivityAt,
+  });
+
+  final PlaybackQueue queue;
+  final double position;
+  final String? restoredTrackId;
+  final double? restoredPosition;
+  final int? restoredUpdatedAt;
+  final int lastLocalActivityAt;
+}
+
 class PlayerService {
   PlayerService({
     required this.storage,
@@ -79,6 +98,7 @@ class PlayerService {
     this.prepareDownload,
     this.confirmDownload,
     this.exitApplication,
+    this.isTransitionBlocked,
     DateTime Function()? clock,
   }) : _driver = driver ?? MediaKitAudioDriver(),
        _clock = clock ?? DateTime.now,
@@ -192,6 +212,7 @@ class PlayerService {
   prepareDownload;
   final Future<bool> Function(DownloadBatch)? confirmDownload;
   final Future<void> Function()? exitApplication;
+  final bool Function()? isTransitionBlocked;
   final DateTime Function() _clock;
   final PlaybackPolicy policy;
   final Lock _commands = Lock();
@@ -242,6 +263,9 @@ class PlayerService {
   double? _startSeekPosition;
   String? _restoredTrackId;
   double? _restoredPosition;
+  int? _restoredUpdatedAt;
+  int _lastLocalActivityAt = 0;
+  int _cloudSyncRevision = 0;
   double _observedPosition = 0;
   double? _endSeekPosition;
   int? _endAdvanceIntent;
@@ -417,11 +441,35 @@ class PlayerService {
     return storage.state['settings'] as Map;
   }
 
+  int get lastLocalActivityAt {
+    final track = current;
+    final localAt = track == null ? 0 : (_latestQueueProgress(track)?.updatedAt ?? 0);
+    return math.max(_lastLocalActivityAt, localAt);
+  }
+
+  int get currentRequest => _request;
+  int get cloudSyncRevision => _cloudSyncRevision;
+  bool get syncHistoryEnabled => _syncHistory;
+  bool get isOfficialProgressFlushing => _official.isFlushing;
+
+  bool hasPendingOfficialProgressNewerThan(String identity, int timestampMs) {
+    return _official.hasPendingNewerThan(identity, timestampMs);
+  }
+
+  String? accountIdentityForTrack(String trackId) =>
+      _queueAccountIdentities[trackId];
+
+  Future<AlbumPage> loadAlbumPage(XmlyClient client, String albumId, int page) {
+    return _albumPage(client, albumId, page);
+  }
+
   bool get _syncHistory {
     AppLog.instance.trace(
       "lib/services/player_service.dart::PlayerService._syncHistory.get",
     );
-    return (_settings['playback'] as Map?)?['syncHistory'] == true;
+    return PlaybackSettings.resolve(
+      _settings['playback'] as Map? ?? const {},
+    ).syncHistory;
   }
 
   PlaybackSettings get effectiveSettings {
@@ -609,6 +657,7 @@ class PlayerService {
       _startSeekPosition = null;
       _restoredTrackId = null;
       _restoredPosition = null;
+      _restoredUpdatedAt = null;
     }
     ++_advanceIntent;
     final previous = _requestChanged;
@@ -713,6 +762,8 @@ class PlayerService {
         : _latestQueueProgress(track);
     _restoredTrackId = progress == null ? null : track!.id;
     _restoredPosition = progress?.position;
+    _restoredUpdatedAt = progress?.updatedAt;
+    _lastLocalActivityAt = restored.updatedAt ?? _restoredUpdatedAt ?? 0;
     position = duration > 0
         ? (_restoredPosition ?? 0).clamp(0, duration).toDouble()
         : _restoredPosition ?? 0;
@@ -795,11 +846,13 @@ class PlayerService {
     int? total,
     int pageSize = xmlyAlbumPageSize,
     Map<String, String>? accountIdentities,
+    int? updatedAt,
   }) async {
     AppLog.instance.trace(
       "lib/services/player_service.dart::PlayerService._saveQueue",
     );
 
+    final effectiveUpdatedAt = updatedAt ?? _clock().millisecondsSinceEpoch;
     var changed =
         cursor != index ||
         sourceAlbumId != album ||
@@ -833,6 +886,7 @@ class PlayerService {
       albumPage: page,
       albumTotal: total,
       albumPageSize: page == null ? null : pageSize,
+      updatedAt: effectiveUpdatedAt,
     );
     await storage.transaction((state) {
       AppLog.instance.trace(
@@ -840,6 +894,7 @@ class PlayerService {
       );
       state['queue'] = next.toJson();
     });
+    _lastLocalActivityAt = updatedAt ?? math.max(_lastLocalActivityAt, effectiveUpdatedAt);
     _queueAccountIdentities = next.accountIdentities;
     queueSource = next.source;
     albumPage = next.albumPage;
@@ -1944,6 +1999,7 @@ class PlayerService {
         _startSeekPosition = null;
         _restoredTrackId = null;
         _restoredPosition = null;
+        _restoredUpdatedAt = null;
       }
     } finally {
       _loading = false;
@@ -2026,6 +2082,17 @@ class PlayerService {
     var knownProgress = settings.disableLocalResume
         ? null
         : _localProgress(track);
+    if (!settings.disableLocalResume &&
+        track.id == _restoredTrackId &&
+        _restoredPosition != null) {
+      final restoredAt = _restoredUpdatedAt ?? 0;
+      if (knownProgress == null || restoredAt > knownProgress.updatedAt) {
+        knownProgress = (
+          position: _restoredPosition!,
+          updatedAt: restoredAt,
+        );
+      }
+    }
     var resumeSource =
         resumePosition == null && (saved != null || knownProgress != null)
         ? PlaybackResume.local
@@ -2094,7 +2161,9 @@ class PlayerService {
         return;
       }
       _official.start('player', track, source.identity);
-      if (!settings.disableCloudResume && saved == null && !manualReplay) {
+      if (!settings.disableCloudResume &&
+          resumePosition == null &&
+          !manualReplay) {
         unawaited(
           _restoreCloudProgress(track, source, request, epoch, knownProgress),
         );
@@ -2710,12 +2779,20 @@ class PlayerService {
               .clamp(0, duration > 0 ? duration : double.infinity)
               .toDouble();
           _startSeekPosition = position;
+          _lastLocalActivityAt = math.max(
+            _lastLocalActivityAt,
+            _clock().millisecondsSinceEpoch,
+          );
           ++_seekRevision;
           _notify();
           return;
         }
         _manualChapterPosition = true;
         position = policy.manualSeek(seconds);
+        _lastLocalActivityAt = math.max(
+          _lastLocalActivityAt,
+          _clock().millisecondsSinceEpoch,
+        );
         if (_pendingDurationPosition != null) {
           _pendingDurationPosition = position;
           _pendingResumeSource = null;
@@ -2908,7 +2985,9 @@ class PlayerService {
     position = snapshot.position;
     if ((playing && !buffering) ||
         (_actual && snapshot.position != _observedPosition)) {
-      _observedAt = _clock().millisecondsSinceEpoch;
+      final nowMs = _clock().millisecondsSinceEpoch;
+      _observedAt = nowMs;
+      _lastLocalActivityAt = math.max(_lastLocalActivityAt, nowMs);
     }
     _observedPosition = snapshot.position;
     if (snapshot.duration > 0) duration = snapshot.duration;
@@ -3525,11 +3604,294 @@ class PlayerService {
           progress.remove(progress.keys.first);
         }
         library['playbackProgress'] = progress;
+        final q = state['queue'];
+        if (q is Map && q['tracks'] is List && (q['tracks'] as List).isNotEmpty) {
+          q['updatedAt'] = observedAt;
+        }
       });
+      _lastLocalActivityAt = math.max(_lastLocalActivityAt, observedAt);
     }
     _savedAt = _clock().millisecondsSinceEpoch;
     if (sync && _cloudResumeEpoch != _epoch)
       await _official.observe('player', actualPosition, terminal: terminal);
+  }
+
+  /// Flushes live playback progress when the app moves to background without
+  /// tearing down an ongoing audio session.
+  Future<void> flushProgressForBackground() async {
+    if (_closed) return;
+    await _commands.synchronized(() async {
+      if (_closed) return;
+      if (_source != null && _actual && current != null) {
+        await _saveProgress(terminal: false, sync: true);
+      }
+    });
+    if (_closed || !_syncHistory) return;
+    await _official.flush(readTimeout: const Duration(seconds: 3));
+  }
+
+  /// Atomically replaces the idle/paused queue with cloud-synced progress.
+  Future<SyncRollbackSnapshot?> applyCloudSyncQueue({
+    required int expectedGeneration,
+    required int expectedRequest,
+    required List<Track> tracks,
+    required int index,
+    required String albumId,
+    required int? page,
+    required int? total,
+    required int? pageSize,
+    required String source,
+    required String accountIdentity,
+    required double cloudPosition,
+    required int cloudUpdatedAtMs,
+    Map<String, String>? accountIdentities,
+  }) async {
+    if (_closed) return null;
+    return _commands.synchronized(() async {
+      if (_closed ||
+          playing ||
+          loading ||
+          generation != expectedGeneration ||
+          _request != expectedRequest ||
+          accounts.admissionPaused ||
+          (isTransitionBlocked?.call() ?? false)) {
+        return null;
+      }
+      if (accountIdentity != 'anonymous') {
+        try {
+          final client = accounts.clientFor(accountIdentity);
+          if (!client.accountAvailable) return null;
+        } catch (_) {
+          return null;
+        }
+      }
+      final snapshot = SyncRollbackSnapshot(
+        queue: PlaybackQueue(
+          tracks: List<Track>.from(_queue),
+          accountIdentities: Map<String, String>.from(_queueAccountIdentities),
+          cursor: cursor,
+          sourceAlbumId: sourceAlbumId,
+          source: queueSource,
+          albumPage: albumPage,
+          albumTotal: albumTotal,
+          albumPageSize: albumPageSize,
+          updatedAt: _lastLocalActivityAt,
+        ),
+        position: position,
+        restoredTrackId: _restoredTrackId,
+        restoredPosition: _restoredPosition,
+        restoredUpdatedAt: _restoredUpdatedAt,
+        lastLocalActivityAt: _lastLocalActivityAt,
+      );
+      if (_source != null) {
+        try {
+          await _stopSource();
+        } catch (_) {
+          return null;
+        }
+      }
+      if (_closed ||
+          playing ||
+          loading ||
+          generation != expectedGeneration ||
+          _request != expectedRequest ||
+          accounts.admissionPaused ||
+          (isTransitionBlocked?.call() ?? false)) {
+        return null;
+      }
+      final owners =
+          accountIdentities ??
+          {for (final track in tracks) track.id: accountIdentity};
+      final target = tracks[index];
+      final trackDuration = target.duration.isFinite && target.duration > 0
+          ? target.duration
+          : 0.0;
+      final clampedPosition = cloudPosition.isFinite && cloudPosition >= 0
+          ? (trackDuration > 0
+                ? cloudPosition.clamp(0.0, trackDuration).toDouble()
+                : cloudPosition)
+          : 0.0;
+      _startSeekPosition = null;
+      _completedTrackId = null;
+      _endSeekPosition = null;
+      _actual = false;
+      _observedAt = 0;
+      _sourceWarning = null;
+      error = null;
+      ++generation;
+      ++_advanceIntent;
+      await _saveQueue(
+        tracks,
+        index,
+        albumId,
+        source: source,
+        page: page,
+        total: total,
+        pageSize: pageSize ?? xmlyAlbumPageSize,
+        accountIdentities: owners,
+        updatedAt: cloudUpdatedAtMs,
+      );
+      await _writeLocalProgress(
+        identity: accountIdentity,
+        trackId: target.id,
+        position: clampedPosition,
+        updatedAt: cloudUpdatedAtMs,
+      );
+      _queue = List<Track>.from(tracks);
+      cursor = index;
+      sourceAlbumId = albumId;
+      _restoredTrackId = target.id;
+      _restoredPosition = clampedPosition;
+      _restoredUpdatedAt = cloudUpdatedAtMs;
+      position = clampedPosition;
+      duration = trackDuration;
+      _lastLocalActivityAt = cloudUpdatedAtMs;
+      ++_cloudSyncRevision;
+      _notify();
+      return snapshot;
+    });
+  }
+
+  /// Atomically updates the current idle/paused track's position from cloud.
+  Future<bool> applyCloudSyncPosition({
+    required int expectedGeneration,
+    required int expectedRequest,
+    required String trackId,
+    required String accountIdentity,
+    required double cloudPosition,
+    required int cloudUpdatedAtMs,
+  }) async {
+    if (_closed) return false;
+    return _commands.synchronized(() async {
+      if (_closed ||
+          playing ||
+          loading ||
+          generation != expectedGeneration ||
+          _request != expectedRequest ||
+          current?.id != trackId ||
+          accounts.admissionPaused ||
+          (isTransitionBlocked?.call() ?? false)) {
+        return false;
+      }
+      if (_source != null) {
+        try {
+          await _stopSource();
+        } catch (_) {
+          return false;
+        }
+      }
+      final track = current;
+      if (track == null || track.id != trackId) return false;
+      final trackDuration = track.duration.isFinite && track.duration > 0
+          ? track.duration
+          : 0.0;
+      final clampedPosition = cloudPosition.isFinite && cloudPosition >= 0
+          ? (trackDuration > 0
+                ? cloudPosition.clamp(0.0, trackDuration).toDouble()
+                : cloudPosition)
+          : 0.0;
+      _startSeekPosition = null;
+      _completedTrackId = null;
+      _endSeekPosition = null;
+      _actual = false;
+      _observedAt = 0;
+      _sourceWarning = null;
+      error = null;
+      await _writeLocalProgress(
+        identity: accountIdentity,
+        trackId: track.id,
+        position: clampedPosition,
+        updatedAt: cloudUpdatedAtMs,
+      );
+      await storage.transaction((state) {
+        final q = state['queue'];
+        if (q is Map) q['updatedAt'] = cloudUpdatedAtMs;
+      });
+      _restoredTrackId = track.id;
+      _restoredPosition = clampedPosition;
+      _restoredUpdatedAt = cloudUpdatedAtMs;
+      position = clampedPosition;
+      duration = trackDuration;
+      _lastLocalActivityAt = cloudUpdatedAtMs;
+      ++_cloudSyncRevision;
+      _notify();
+      return true;
+    });
+  }
+
+  /// Restores the pre-sync queue and advances local activity timestamp so the
+  /// dismissed cloud snapshot is not re-applied on the next foreground resume.
+  Future<void> rollbackCloudSync(
+    SyncRollbackSnapshot snapshot,
+    int dismissedCloudUpdatedAtMs,
+  ) async {
+    if (_closed) return;
+    await _commands.synchronized(() async {
+      if (_closed || playing || loading) return;
+      if (_source != null) {
+        await _stopSource();
+      }
+      final bumpedAt = math.max(
+        _clock().millisecondsSinceEpoch,
+        dismissedCloudUpdatedAtMs,
+      );
+      _startSeekPosition = null;
+      _completedTrackId = null;
+      _endSeekPosition = null;
+      _actual = false;
+      _observedAt = 0;
+      _sourceWarning = null;
+      error = null;
+      ++generation;
+      ++_advanceIntent;
+      final q = snapshot.queue;
+      await _saveQueue(
+        q.tracks,
+        q.cursor,
+        q.sourceAlbumId,
+        source: q.source,
+        page: q.albumPage,
+        total: q.albumTotal,
+        pageSize: q.albumPageSize ?? xmlyAlbumPageSize,
+        accountIdentities: q.accountIdentities,
+        updatedAt: bumpedAt,
+      );
+      _queue = List<Track>.from(q.tracks);
+      cursor = q.cursor;
+      sourceAlbumId = q.sourceAlbumId;
+      _restoredTrackId = snapshot.restoredTrackId;
+      _restoredPosition = snapshot.restoredPosition;
+      _restoredUpdatedAt = snapshot.restoredUpdatedAt;
+      position = snapshot.position;
+      duration = current?.duration ?? 0;
+      _lastLocalActivityAt = bumpedAt;
+      ++_cloudSyncRevision;
+      _notify();
+    });
+  }
+
+  Future<void> _writeLocalProgress({
+    required String identity,
+    required String trackId,
+    required double position,
+    required int updatedAt,
+  }) async {
+    await storage.transaction((state) {
+      final library = (state['library'] as Map).putIfAbsent(
+        identity,
+        () => <String, dynamic>{},
+      ) as Map;
+      final existing = library['playbackProgress'];
+      final progress = existing is Map
+          ? Map<String, dynamic>.from(existing)
+          : <String, dynamic>{};
+      progress.remove(trackId);
+      progress[trackId] = {'position': position, 'updatedAt': updatedAt};
+      while (progress.length > 5000) {
+        progress.remove(progress.keys.first);
+      }
+      library['playbackProgress'] = progress;
+    });
   }
 
   Future<void> retryHistory() async {
@@ -3698,6 +4060,9 @@ class PlayerService {
         await ledger.sampleCurrentState(speed: rate);
         volume = settings.outputVolume;
         await _driver.setVolume(volume);
+        if (_syncHistory) {
+          _official.schedule();
+        }
         if (switchSource) {
           if (_closed || request != _request) throw const DownloadStopped();
           final saved = position, wasPlaying = playing;
@@ -4068,12 +4433,17 @@ class PlayerService {
         );
 
         await _stopSource();
-        await _saveQueue([], -1, '');
+        final clearedAt = _clock().millisecondsSinceEpoch;
+        await _saveQueue([], -1, '', updatedAt: clearedAt);
         _queue = [];
         cursor = -1;
         sourceAlbumId = '';
         ++generation;
         _completedTrackId = null;
+        _restoredTrackId = null;
+        _restoredPosition = null;
+        _restoredUpdatedAt = null;
+        _lastLocalActivityAt = clearedAt;
         position = 0;
         duration = 0;
         _notify();

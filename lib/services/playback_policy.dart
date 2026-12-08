@@ -14,6 +14,7 @@ class PlaybackSettings {
     required this.autoNext,
     required this.disableLocalResume,
     required this.disableCloudResume,
+    required this.syncHistory,
     required this.loopMode,
     required this.listenAndDownload,
     required this.volume,
@@ -29,6 +30,7 @@ class PlaybackSettings {
   final bool autoNext;
   final bool disableLocalResume;
   final bool disableCloudResume;
+  final bool syncHistory;
   final String loopMode;
   final bool listenAndDownload;
   final double volume;
@@ -136,6 +138,11 @@ class PlaybackSettings {
         false,
         globalOnly: true,
       ),
+      syncHistory: boolean(
+        'syncHistory',
+        true,
+        globalOnly: true,
+      ),
       loopMode: loop as String,
       listenAndDownload: boolean('listenAndDownload', false),
       volume: number('volume', 100, 0, 100),
@@ -157,6 +164,7 @@ class PlaybackSettings {
       'autoNext': autoNext,
       'disableLocalResume': disableLocalResume,
       'disableCloudResume': disableCloudResume,
+      'syncHistory': syncHistory,
       'loopMode': loopMode,
       'listenAndDownload': listenAndDownload,
       'volume': volume,

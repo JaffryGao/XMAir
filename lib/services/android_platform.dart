@@ -287,4 +287,30 @@ class AndroidPlatform {
     );
     return _invoke<void>('moveToBackground');
   }
+
+  static Future<void> setKeepScreenOn(bool enabled) {
+    if (!Platform.isAndroid) return Future.value();
+    return _invoke<void>('setKeepScreenOn', {'enabled': enabled});
+  }
+
+  static Future<Map<String, String>?> consumePendingLaunchAction() async {
+    if (!Platform.isAndroid) return null;
+    final raw = await _invoke<Map<dynamic, dynamic>>(
+      'consumePendingLaunchAction',
+    );
+    if (raw == null) return null;
+    return raw.map((k, v) => MapEntry('$k', '${v ?? ''}'));
+  }
+
+  static void setLaunchActionHandler(
+    void Function(Map<String, String> action)? handler,
+  ) {
+    if (!Platform.isAndroid) return;
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'launchAction' && call.arguments is Map) {
+        final raw = call.arguments as Map;
+        handler?.call(raw.map((k, v) => MapEntry('$k', '${v ?? ''}')));
+      }
+    });
+  }
 }

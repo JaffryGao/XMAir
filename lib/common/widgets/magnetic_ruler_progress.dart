@@ -15,6 +15,9 @@ class MagneticRulerProgress extends StatefulWidget {
     required this.onSeek,
     required this.formatTime,
     this.onDragStateChanged,
+    this.onPreviewChanged,
+    this.previewPosition,
+    this.enabled = true,
     super.key,
   });
 
@@ -23,6 +26,9 @@ class MagneticRulerProgress extends StatefulWidget {
   final ValueChanged<double> onSeek;
   final String Function(double seconds) formatTime;
   final ValueChanged<bool>? onDragStateChanged;
+  final ValueChanged<double?>? onPreviewChanged;
+  final double? previewPosition;
+  final bool enabled;
 
   @override
   State<MagneticRulerProgress> createState() => _MagneticRulerProgressState();
@@ -38,19 +44,28 @@ class _MagneticRulerProgressState extends State<MagneticRulerProgress> {
   double get _currentSeconds {
     final max = _effectiveDuration;
     if (max <= 0) return 0;
-    return (_dragSeconds ?? widget.position).clamp(0.0, max);
+    return (_dragSeconds ?? widget.previewPosition ?? widget.position).clamp(
+      0.0,
+      max,
+    );
   }
 
   void _startDrag() {
-    if (_effectiveDuration <= 0) return;
+    if (!widget.enabled || _effectiveDuration <= 0) return;
+    final start = (widget.previewPosition ?? widget.position).clamp(
+      0.0,
+      _effectiveDuration,
+    );
     setState(() {
-      _dragSeconds = widget.position.clamp(0.0, _effectiveDuration);
+      _dragSeconds = start;
     });
     widget.onDragStateChanged?.call(true);
+    widget.onPreviewChanged?.call(start);
     HapticFeedback.selectionClick();
   }
 
   void _updateDrag(double deltaPx, double width) {
+    if (!widget.enabled) return;
     final max = _effectiveDuration;
     if (max <= 0 || width <= 0) return;
     // Scale drag sensitivity smoothly: 1 full width ≈ 35% of duration (clamped)
@@ -67,16 +82,18 @@ class _MagneticRulerProgressState extends State<MagneticRulerProgress> {
     setState(() {
       _dragSeconds = next;
     });
+    widget.onPreviewChanged?.call(next);
   }
 
-  void _endDrag() {
+  void _endDrag({bool commit = true}) {
     final target = _dragSeconds;
     _lastMajorTick = null;
     setState(() {
       _dragSeconds = null;
     });
     widget.onDragStateChanged?.call(false);
-    if (target != null && _effectiveDuration > 0) {
+    widget.onPreviewChanged?.call(null);
+    if (commit && target != null && _effectiveDuration > 0) {
       widget.onSeek(target);
     }
   }
@@ -88,7 +105,9 @@ class _MagneticRulerProgressState extends State<MagneticRulerProgress> {
     final dark = theme.brightness == Brightness.dark;
     final max = _effectiveDuration;
     final current = _currentSeconds;
-    final dragging = _dragSeconds != null;
+    final dragging =
+        _dragSeconds != null ||
+        (widget.previewPosition != null && max > 0);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -98,12 +117,16 @@ class _MagneticRulerProgressState extends State<MagneticRulerProgress> {
             final width = constraints.maxWidth;
             return GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onHorizontalDragStart: max > 0 ? (_) => _startDrag() : null,
-              onHorizontalDragUpdate: max > 0
+              onHorizontalDragStart:
+                  widget.enabled && max > 0 ? (_) => _startDrag() : null,
+              onHorizontalDragUpdate: widget.enabled && max > 0
                   ? (details) => _updateDrag(details.delta.dx, width)
                   : null,
-              onHorizontalDragEnd: max > 0 ? (_) => _endDrag() : null,
-              onHorizontalDragCancel: max > 0 ? _endDrag : null,
+              onHorizontalDragEnd:
+                  widget.enabled && max > 0 ? (_) => _endDrag() : null,
+              onHorizontalDragCancel: widget.enabled && max > 0
+                  ? () => _endDrag(commit: false)
+                  : null,
               child: SizedBox(
                 height: 44,
                 width: double.infinity,

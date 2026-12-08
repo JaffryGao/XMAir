@@ -28,6 +28,7 @@ import 'services/android_platform.dart';
 import 'services/app_runtime.dart';
 import 'services/app_log.dart';
 import 'services/artwork_palette_service.dart';
+import 'services/cloud_sync_coordinator.dart';
 import 'services/desktop_playback_window.dart';
 import 'services/desktop_tray.dart';
 import 'storage/app_storage.dart';
@@ -44,7 +45,8 @@ class MyApp extends StatefulWidget {
   }
 }
 
-class _MyAppState extends State<MyApp> with WindowListener {
+class _MyAppState extends State<MyApp>
+    with WindowListener, WidgetsBindingObserver {
   late final _appearance = AppAppearance(widget.runtime.storage);
   final _navigator = GlobalKey<NavigatorState>();
   final _messenger = GlobalKey<ScaffoldMessengerState>();
@@ -88,12 +90,14 @@ class _MyAppState extends State<MyApp> with WindowListener {
   String? _windowCloseError;
   String _lastArtworkUrl = '';
   int _artworkEpoch = 0;
+  StreamSubscription<CloudSyncNotice>? _cloudSyncSub;
 
   @override
   void initState() {
     AppLog.instance.trace("lib/app.dart::_MyAppState.initState");
 
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     PlayerPanel.defaultReturnTarget = _playerReturnTarget;
     widget.runtime.confirmDownload = (batch) async {
       AppLog.instance.trace("lib/app.dart::_MyAppState.initState.closure#1");
@@ -105,6 +109,7 @@ class _MyAppState extends State<MyApp> with WindowListener {
       AppLog.instance.trace("lib/app.dart::_MyAppState.initState.closure#2");
       return onCloseRequested(explicitExit: true);
     };
+    widget.runtime.openPlayerHandler = _openPlayer;
     if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
       windowManager.addListener(this);
       unawaited(windowManager.setPreventClose(true));
@@ -116,6 +121,136 @@ class _MyAppState extends State<MyApp> with WindowListener {
     }
     widget.runtime.addListener(_syncArtworkPalette);
     _syncArtworkPalette();
+    _cloudSyncSub = widget.runtime.cloudSync.notices.listen(_showCloudSyncNotice);
+    AndroidPlatform.setLaunchActionHandler(_handleLaunchAction);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(_consumeInitialLaunchAction());
+    });
+  }
+
+  Future<void> _consumeInitialLaunchAction() async {
+    final pending = await AndroidPlatform.consumePendingLaunchAction();
+    if (!mounted) return;
+    final handledPlayback = pending != null && _handleLaunchAction(pending);
+    if (!handledPlayback) {
+      unawaited(widget.runtime.cloudSync.check(reason: 'startup'));
+    }
+  }
+
+  bool _handleLaunchAction(Map<String, String> payload) {
+    if (!mounted) return false;
+    final action = payload['action'] ?? '';
+    final route = payload['route'] ?? '';
+    final player = widget.runtime.player;
+    var ranPlaybackAction = false;
+    if (action.isNotEmpty && player.current != null) {
+      ranPlaybackAction = true;
+      switch (action) {
+        case 'play_pause':
+          unawaited(
+            player.playing || player.loading ? player.pause() : player.resume(),
+          );
+        case 'rewind':
+          unawaited(player.seekBackward());
+        case 'fast_forward':
+          unawaited(player.seekForward());
+        case 'previous':
+          unawaited(player.previous());
+        case 'next':
+          unawaited(player.next());
+        default:
+          ranPlaybackAction = false;
+      }
+    }
+    if (route == 'vinyl_immersive') {
+      _openPlayer(immersive: true);
+    }
+    return ranPlaybackAction;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(widget.runtime.cloudSync.check(reason: 'resumed'));
+    } else if (state == AppLifecycleState.paused ||
+        (!Platform.isAndroid && state == AppLifecycleState.hidden)) {
+      unawaited(widget.runtime.player.flushProgressForBackground());
+    }
+  }
+
+  void _openPlayer({bool? immersive}) {
+    if (!mounted) return;
+    if (immersive != null) {
+      unawaited(widget.runtime.setPlayerImmersiveMode(immersive));
+    }
+    if (_playerRoutes.playerExpanded) return;
+    if (Platform.isAndroid) {
+      _navigator.currentState?.push(
+        PlayerPanelRoute(
+          runtime: widget.runtime,
+          returnTarget: _playerReturnTarget,
+          initialImmersive: immersive,
+        ),
+      );
+      setState(() {});
+    } else {
+      _navigator.currentState?.push(
+        MaterialPageRoute<void>(
+          settings: const RouteSettings(name: PlayerPanel.routeName),
+          builder: (_) => PlayerPanel(
+            runtime: widget.runtime,
+            expanded: true,
+            initialImmersive: immersive,
+          ),
+        ),
+      );
+    }
+  }
+
+  void _showCloudSyncNotice(CloudSyncNotice notice) {
+    if (!mounted) return;
+    final messenger = _messenger.currentState;
+    if (messenger == null) return;
+    final record = notice.record;
+    final title = record.title.isNotEmpty ? record.title : '最新章节';
+    final time = playbackTime(record.position);
+    messenger.hideCurrentSnackBar();
+    if (notice.kind == CloudSyncNoticeKind.applied && notice.rollback != null) {
+      final rollback = notice.rollback!;
+      messenger.showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 6),
+          persist: false,
+          content: Text('已同步云端进度：$title · $time'),
+          action: SnackBarAction(
+            label: '撤销',
+            onPressed: () {
+              unawaited(
+                widget.runtime.player.rollbackCloudSync(
+                  rollback,
+                  record.updatedAtMs,
+                ),
+              );
+            },
+          ),
+        ),
+      );
+    } else if (notice.kind == CloudSyncNoticeKind.promptSwitch) {
+      messenger.showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 8),
+          persist: false,
+          content: Text('其他设备刚听到：$title · $time'),
+          action: SnackBarAction(
+            label: '切换',
+            onPressed: () {
+              unawaited(widget.runtime.cloudSync.applyRecordToPlayer(record));
+            },
+          ),
+        ),
+      );
+    }
   }
 
   void _syncArtworkPalette() {
@@ -649,8 +784,12 @@ class _MyAppState extends State<MyApp> with WindowListener {
     if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
       windowManager.removeListener(this);
     }
+    WidgetsBinding.instance.removeObserver(this);
+    AndroidPlatform.setLaunchActionHandler(null);
+    unawaited(_cloudSyncSub?.cancel());
     widget.runtime.confirmDownload = null;
     widget.runtime.requestExit = null;
+    widget.runtime.openPlayerHandler = null;
     if (Platform.isWindows) {
       widget.runtime.removeListener(_updateTray);
       _tray.dispose();
@@ -691,17 +830,7 @@ class _MyAppState extends State<MyApp> with WindowListener {
                       AppLog.instance.trace(
                         'lib/app.dart::_MyAppState._buildPlayerLayout.closure#1',
                       );
-                      _navigator.currentState?.push(
-                        PlayerPanelRoute(
-                          runtime: widget.runtime,
-                          returnTarget: _playerReturnTarget,
-                        ),
-                      );
-                      setState(() {
-                        AppLog.instance.trace(
-                          'lib/app.dart::_MyAppState._buildPlayerLayout.closure#1.closure#1',
-                        );
-                      });
+                      _openPlayer();
                     },
             ),
           ),
@@ -864,12 +993,7 @@ class _MyAppState extends State<MyApp> with WindowListener {
                       AppLog.instance.trace(
                         'lib/app.dart::_MyAppState.build.closure#1.expandDockPlayer',
                       );
-                      _navigator.currentState?.push(
-                        PlayerPanelRoute(
-                          runtime: widget.runtime,
-                          returnTarget: _playerReturnTarget,
-                        ),
-                      );
+                      _openPlayer();
                     }
                   : null,
               onMiniPlayer: Platform.isWindows
